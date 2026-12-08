@@ -1,0 +1,12 @@
+#vehicles {border: 0; border-bottom: 1px solid var(--border, #52615a); padding: .15rem 0 .8rem; margin-bottom: .7rem;}
+#vehicles summary {font: inherit; font-weight: 650; color: inherit;}
+#vehicles p {margin: .55rem 0; max-width: 62ch; font-size: .88rem;}
+#vehicles button {padding: .5rem .8rem; color: #fff; background: var(--primary, #006255); border: 1px solid transparent; border-radius: 3px;}
+#vehicles output {display: block; font-size: .86rem; margin-top: .4rem;}
+#vehicles ul {padding: 0; margin: .3rem 0; list-style: none; font-size: .85rem;}
+#vehicle-overlay {position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;}
+#vehicles #vehicles-show {color: var(--primary, #006255); background: transparent; padding: .3rem 0; text-decoration: underline;}
+#frame.inspecting-vehicles #overlay {visibility:hidden;}
+.vehicle-option {display:flex; align-items:center; gap:.45rem; margin:.65rem 0; color:var(--text); font-size:.85rem; cursor:pointer;}
+.vehicle-option input {flex:none; width:16px; height:16px; accent-color:var(--primary);}
+.viewer:has(#upload-align[aria-pressed=true]) #vehicle-overlay {visibility: hidden;}

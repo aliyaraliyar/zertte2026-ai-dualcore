@@ -1,0 +1,162 @@
+{
+  "fixtureResults": [
+    {
+      "file": "parking-negative.mp4",
+      "expected": false,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 50,
+      "framesWithCandidateTrack": []
+    },
+    {
+      "file": "parking-positive.mp4",
+      "expected": true,
+      "detected": true,
+      "candidateTimes": [
+        7.8
+      ],
+      "evidence": [
+        {
+          "phases": [
+            {
+              "key": "crossing",
+              "t": 4.2,
+              "label": "Кузов пересекает разделитель мест",
+              "box": {
+                "x": 0.49375,
+                "y": 0.5888888888888889,
+                "w": 0.1,
+                "h": 0.17777777777777778
+              }
+            },
+            {
+              "key": "stop",
+              "t": 7.8,
+              "label": "Положение сохраняется",
+              "box": {
+                "x": 0.475,
+                "y": 0.23333333333333334,
+                "w": 0.05625,
+                "h": 0.2
+              }
+            }
+          ],
+          "oncomingSeconds": null,
+          "passedVehicles": null,
+          "otherApproach": null,
+          "stationarySeconds": 3.000000000000001,
+          "lineOverlapFraction": 0.4444444444444448
+        }
+      ],
+      "framesAnalyzed": 50,
+      "framesWithCandidateTrack": [
+        50
+      ]
+    },
+    {
+      "file": "queue-negative.mp4",
+      "expected": false,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 80,
+      "framesWithCandidateTrack": []
+    },
+    {
+      "file": "queue-positive.mp4",
+      "expected": true,
+      "detected": true,
+      "candidateTimes": [
+        11.8
+      ],
+      "evidence": [
+        {
+          "phases": [
+            {
+              "key": "home",
+              "t": 0,
+              "label": "Движение в своей полосе",
+              "box": {
+                "x": 0.53125,
+                "y": 0.8555555555555555,
+                "w": 0.0375,
+                "h": 0.14444444444444443
+              }
+            },
+            {
+              "key": "enter",
+              "t": 4.8,
+              "label": "Выезд на встречную полосу",
+              "box": {
+                "x": 0.45,
+                "y": 0.7,
+                "w": 0.08125,
+                "h": 0.12222222222222222
+              }
+            },
+            {
+              "key": "pass",
+              "t": 6.6,
+              "label": "Опережение автомобиля из очереди",
+              "box": {
+                "x": 0.43125,
+                "y": 0.5555555555555556,
+                "w": 0.0375,
+                "h": 0.15555555555555556
+              }
+            },
+            {
+              "key": "return",
+              "t": 11.4,
+              "label": "Возвращение в свою полосу",
+              "box": {
+                "x": 0.475,
+                "y": 0.23333333333333334,
+                "w": 0.075,
+                "h": 0.12222222222222222
+              }
+            }
+          ],
+          "oncomingSeconds": 6.6000000000000005,
+          "passedVehicles": 2,
+          "otherApproach": {
+            "trackId": 4,
+            "time": 10.8,
+            "gapFractionOfFrame": 0.011111111111111127,
+            "earlierTime": 5.4,
+            "earlierSpeed": 0.013888888888888883,
+            "nearTime": 10.8,
+            "nearSpeed": 0.009259259259259241
+          },
+          "stationarySeconds": null,
+          "lineOverlapFraction": null
+        }
+      ],
+      "framesAnalyzed": 80,
+      "framesWithCandidateTrack": [
+        80
+      ]
+    }
+  ],
+  "monochromeStress": [
+    {
+      "file": "parking-positive.mp4",
+      "expected": true,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 50,
+      "framesWithCandidateTrack": []
+    },
+    {
+      "file": "queue-positive.mp4",
+      "expected": true,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 80,
+      "framesWithCandidateTrack": []
+    }
+  ]
+}

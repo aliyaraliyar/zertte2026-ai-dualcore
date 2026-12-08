@@ -1,0 +1,7 @@
+# Optional tooling only: regenerate MP4 samples or verify their decoded frames.
+# The browser demo bundles its JavaScript runtime and the optional COCO-SSD model.
+# Serve the repository with Python's standard library: python -m http.server 8000
+# Verified with Python 3.12.16; training/checking also uses Node.js (tested 24.22.3).
+av==19.0.2
+numpy==2.5.5
+Pillow==13.0.0

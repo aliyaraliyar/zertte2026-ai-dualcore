@@ -1,0 +1,15 @@
+#city-frame .city-layout {display:grid;grid-template-columns:minmax(0,1.85fr) minmax(245px,1fr);gap:min(4vw,64px);align-items:start}
+#city-frame figure {margin:0;min-width:0}
+.city-image {position:relative;background:#26312b}
+.city-image img {display:block;width:100%;height:auto}
+#city-marks {position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+#city-frame figcaption {font-size:12px;color:var(--muted);line-height:1.45;margin-top:6px}
+#city-frame figcaption a {color:var(--primary);text-decoration:underline;text-underline-offset:2px}
+.city-inspector h3 {margin:2px 0 7px}
+.city-inspector p {font-size:14px;color:var(--muted)}
+#city-detect {border:1px solid var(--primary);border-radius:3px;padding:8px 13px;margin:11px 0;background:var(--primary);color:white;font-size:14px;font-weight:650}
+#city-status {display:block;color:var(--muted);font-size:13px}
+#city-list {margin:7px 0;padding-left:24px;font-size:14px}
+#city-list li {padding:2px 0}
+#city-list li::marker {color:var(--primary);font-family:var(--mono)}
+@media(max-width:760px){#city-frame .city-layout{grid-template-columns:1fr;gap:10px}}

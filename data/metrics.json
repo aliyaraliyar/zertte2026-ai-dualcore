@@ -1,0 +1,115 @@
+{
+  "domain": "synthetic top-down scenes only",
+  "unit": "clip (contains any candidate)",
+  "trainSeed": 24001,
+  "testSeed": 91013,
+  "framesPerClip": 26,
+  "fps": 5,
+  "trainClipsPerMode": 160,
+  "testClipsPerMode": 80,
+  "calibration": {
+    "dividerX": 0.5
+  },
+  "results": {
+    "queue": {
+      "model": {
+        "TP": 36,
+        "FP": 0,
+        "TN": 40,
+        "FN": 4,
+        "n": 80,
+        "accuracy": 0.95,
+        "precision": 1,
+        "recall": 0.9,
+        "f1": 0.9473684210526315
+      },
+      "singleFrameBaseline": {
+        "TP": 40,
+        "FP": 40,
+        "TN": 0,
+        "FN": 0,
+        "n": 80,
+        "accuracy": 0.5,
+        "precision": 0.5,
+        "recall": 1,
+        "f1": 0.6666666666666666
+      },
+      "variants": {
+        "overtake-and-return": {
+          "tested": 40,
+          "correct": 36
+        },
+        "stay-home": {
+          "tested": 7,
+          "correct": 7
+        },
+        "never-returns": {
+          "tested": 7,
+          "correct": 7
+        },
+        "starts-opposite": {
+          "tested": 7,
+          "correct": 7
+        },
+        "left-turn": {
+          "tested": 7,
+          "correct": 7
+        },
+        "returns-behind": {
+          "tested": 6,
+          "correct": 6
+        },
+        "without-queue": {
+          "tested": 6,
+          "correct": 6
+        }
+      }
+    },
+    "parking": {
+      "model": {
+        "TP": 40,
+        "FP": 0,
+        "TN": 40,
+        "FN": 0,
+        "n": 80,
+        "accuracy": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "singleFrameBaseline": {
+        "TP": 40,
+        "FP": 14,
+        "TN": 26,
+        "FN": 0,
+        "n": 80,
+        "accuracy": 0.825,
+        "precision": 0.7407407407407407,
+        "recall": 1,
+        "f1": 0.851063829787234
+      },
+      "variants": {
+        "parked-across": {
+          "tested": 40,
+          "correct": 40
+        },
+        "inside-left": {
+          "tested": 10,
+          "correct": 10
+        },
+        "inside-right": {
+          "tested": 10,
+          "correct": 10
+        },
+        "driving-across": {
+          "tested": 10,
+          "correct": 10
+        },
+        "near-divider": {
+          "tested": 10,
+          "correct": 10
+        }
+      }
+    }
+  }
+}
