@@ -4,7 +4,7 @@ JOL помогает разбирать дорожное видео. На пер
 
 [Презентация · 9 слайдов](docs/presentation.pdf) · [Дисциплина водителей в Алматы · elevenlabs.io · 2:32, MP4](demo/walkthrough-elevenlabs.io.mp4) · [Русские субтитры](demo/walkthrough-elevenlabs.io.ru.srt) · [Сценарий защиты](docs/defense.md) · [Аннотация и заявка](docs/submission.md)
 
-**Внешняя ссылка на демо:** участники добавят URL YouTube или Google Drive после загрузки [готового видео](demo/walkthrough-elevenlabs.io.mp4). Внешний адрес требуется по п. 5.7 приложения 5.
+**Деморолик для жюри · 2:32.** [Смотреть «Дисциплина водителей в Алматы · elevenlabs.io» на Google Drive](https://drive.google.com/file/d/1aC8nsoVZWVETisDBkafZbhwZz27aRYN8/view). Ссылка доступна для просмотра без входа. [Копия MP4 для показа офлайн](demo/walkthrough-elevenlabs.io.mp4)
 
 ![Проверка эпизода в работающем прототипе](docs/review.png)
 
