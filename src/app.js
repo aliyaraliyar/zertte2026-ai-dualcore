@@ -6,9 +6,49 @@
   const context = overlay.getContext("2d");
   const sampleCanvas = document.createElement("canvas");
   const pixelReader = sampleCanvas.getContext("2d", {willReadFrequently: true});
-  const defaults = {weave:"Шашки в потоке",queue: "Без очереди на поворот", parking: "Парковка на два места"};
+  const scenes = {
+    weave: {
+      name:"Шашки в потоке", profile:"demo-road", driver:"Жёлтая машина · Дорожные сцены",
+      positive:"Следите за синей машиной, когда жёлтая перестраивается перед ней.",
+      negative:"Посмотрите, меняет ли синяя машина скорость после перестроения жёлтой.",
+      outcome:"Жёлтая машина вернулась в ряд прямо перед синей. Синей пришлось замедлиться.",
+      clear:"Жёлтая машина перестроилась в свободный промежуток. Синяя сохранила темп."
+    },
+    queue: {
+      name:"Очередь на поворот", profile:"demo-road", driver:"Жёлтая машина · Дорожные сцены",
+      positive:"Посмотрите, в каком порядке машины ждут зелёную стрелку и кто оказывается впереди.",
+      negative:"Проследите за порядком машин в очереди на левый поворот.",
+      outcome:"Жёлтая машина объехала очередь справа и вклинилась перед синей. Синяя замедлилась.",
+      clear:"Машины дождались поворота в своём ряду. Порядок очереди сохранился."
+    },
+    hazards: {
+      name:"Остановка с аварийкой", profile:"demo-hazards", driver:"Жёлтая машина · Остановка в ряду",
+      positive:"Следите за синей машиной, когда жёлтая остановится на её пути.",
+      negative:"Посмотрите, сможет ли синяя машина продолжить движение по своему ряду.",
+      outcome:"Жёлтая машина остановилась в ряду. Синей пришлось уйти в соседнюю полосу, чтобы её объехать.",
+      clear:"Путь синей машины остался свободным. Она проехала по своему ряду."
+    },
+    courtyard: {
+      name:"Перекрытый выезд из двора", profile:"demo-courtyard", driver:"Жёлтая машина · Двор",
+      positive:"Посмотрите, сможет ли зелёная машина выехать с места, когда перед ней остановится жёлтая.",
+      negative:"Проследите за зелёной машиной, которая выезжает с места во дворе.",
+      outcome:"Жёлтая машина перекрыла выезд с места. Зелёная начала выезжать и остановилась перед ней.",
+      clear:"Жёлтая машина оставила выезд свободным. Зелёная выехала со своего места."
+    },
+    parking: {
+      name:"Парковка на два места", profile:"demo-parking", driver:"Зелёная машина · Парковка",
+      positive:"Сравните положение зелёной машины с разметкой и посмотрите, где останется серая.",
+      negative:"Посмотрите, хватает ли двум машинам отдельных мест после парковки.",
+      outcome:"Зелёная машина остановилась на линии между местами. На учебной записи видно, как серая остаётся ждать в проезде.",
+      clear:"Зелёная машина заняла одно место. Серая припарковалась рядом."
+    }
+  };
+  const defaults=Object.fromEntries(Object.entries(scenes).map(([key,scene])=>[key,scene.name]));
+  const requested=new URLSearchParams(location.search).get("scene");
   const ledger = window.JolLedger;
-  let mode = "weave", sourceId = "", objectUrl = "", uploaded = null, sourceReady = false;
+  let mode=Object.hasOwn(scenes,requested) ? requested : "weave";
+  let sourceId = "", objectUrl = "", uploaded = null, sourceReady = false;
+  let runChanges=new Map();
   let frames = [], events = [], selectedId = null, busy = false, version = 0;
   let analysisComplete = false;
   let uploadFingerprint = "";
@@ -65,6 +105,8 @@
       breakdown.append(item);
     }
     $("metric-table").replaceChildren(table,breakdown);
+    const rules=report.videoCheck?.fixtureResults?.filter(row=>row.method==="trajectory-rule") || [];
+    $("rule-result").textContent=rules.length ? "Для остановки и двора применяются правила по траекториям. Результат совпал с разметкой на "+rules.filter(r=>r.expected===r.detected).length+" из "+rules.length+" комплектных записей. Это проверка примеров, полевую точность предстоит оценить." : "";
     const stress = report.videoCheck?.monochromeStress || [];
     const misses = stress.filter(r => r.expected && !r.detected).length;
     $("stress-result").textContent = stress.length ?
@@ -75,6 +117,7 @@
   function evidencePanel(event = null) {
     updateQuiz();
     window.JolTrace?.set({mode,event,frames,divider:Number($("divider").value)/100});
+    $("sequence").hidden=!analysisComplete;
     $("phases").replaceChildren(); $("measurements").replaceChildren();
     const evidence = event?.evidence;
     const phases = evidence?.phases || [];
@@ -121,6 +164,8 @@
       stat("Скорость соседа в кадре",fmt(reaction.beforeSpeed)+" → "+fmt(reaction.afterSpeed)+"% "+axis+" кадра/с");
     }
     if (Number.isFinite(evidence?.laneChanges)) stat("Смены полосы",evidence.laneChanges);
+    if (Number.isFinite(evidence?.lateralShiftFraction)) stat("Смещение соседа вбок",Math.round(evidence.lateralShiftFraction*100)+"% высоты кадра");
+    if (Number.isFinite(evidence?.residentTravelFraction)) stat("Путь соседа до остановки",Math.round(evidence.residentTravelFraction*100)+"% высоты кадра");
     const gap=evidence?.followingGap;
     if (gap && Number.isFinite(gap.gapFractionOfFrame)) {
       stat("Просвет до машины сзади",(100*gap.gapFractionOfFrame).toLocaleString("ru-RU",{maximumFractionDigits:1})+"% высоты кадра");
@@ -159,7 +204,7 @@
   }
   function owner(event=selectedEvent()) {
     if ($("sample").value==="custom") return "upload:"+uploadFingerprint+":"+(event?.trackId ?? "unselected");
-    return mode==="parking" ? "demo-parking" : "demo-road";
+    return scenes[mode].profile;
   }
   function stamp(t) {
     const seconds = Math.max(0, Math.floor(t || 0));
@@ -180,7 +225,7 @@
     const custom=$("sample").value==="custom";
     $("profile-source").textContent=custom
       ? (selectedEvent() ? "Своя запись · машина #"+selectedEvent().trackId : "Своя запись · трек пока не выбран")
-      : mode==="parking" ? "Вымышленный водитель · Зелёная машина" : "Вымышленный водитель · Жёлтая машина";
+      : scenes[mode].driver;
     $("profile-note").textContent=records.length
       ? "Каждый учтённый эпизод — минус 10. Повторный разбор сохраняет счёт."
       : "Когда ИИ обнаружит эпизод, рейтинг автоматически снизится на 10 баллов.";
@@ -230,7 +275,11 @@
     const next = frames[index + 1];
     const blend = next ? Math.min(1, Math.max(0, (time - sample.time) / (next.time - sample.time))) : 0;
     const selected = events.find(e=>e.id===selectedId);
+    if (!selected) return;
     for (const previous of sample.boxes) {
+      const marked = previous.id === selected.trackId;
+      const responder = previous.id === (selected.evidence?.neighborReaction?.trackId ?? selected.evidence?.neighborTrackId);
+      if (!marked && !responder) continue;
       const following = next?.boxes.find(box => box.id === previous.id);
       const box = {...previous};
       // Smooth only the displayed overlay. The classifier always uses measured boxes.
@@ -239,9 +288,7 @@
           box[key] += (following[key] - previous[key]) * blend;
         }
       }
-      const marked = box.id === selected?.trackId;
-      const responder=box.id===selected?.evidence?.neighborReaction?.trackId;
-      const color = marked ? "#ffae7c" : responder ? "#94defa" : "#9ce0c0";
+      const color = marked ? "#ffbd75" : "#a8ecf9";
       const x = dx + box.x*w, y = dy + box.y*h;
       if (marked) {
         context.beginPath();
@@ -257,15 +304,21 @@
       }
       context.lineWidth = marked ? 2.5 : 1.3; context.strokeStyle = color;
       context.strokeRect(x,y,box.w*w,box.h*h);
-      context.font = "bold 11px Consolas, monospace";
-      const text = "#" + box.id + (responder ? " · сосед" : ""), labelWidth = context.measureText(text).width + 8;
-      context.fillStyle = color; context.fillRect(x,Math.max(dy,y-15),labelWidth,15);
-      context.fillStyle = "#17342e"; context.fillText(text,x+4,Math.max(dy,y-15)+11);
+      context.font = "600 12px Segoe UI, sans-serif";
+      const isDemo = $("sample").value === "positive";
+      const text = isDemo
+        ? (marked ? (mode==="parking" ? "Зелёная машина" : "Жёлтая машина") : (mode==="courtyard" ? "Зелёная машина" : "Синяя машина"))
+        : (marked ? "Машина в эпизоде" : "Соседняя машина");
+      const labelWidth = context.measureText(text).width + 10;
+      const labelX = Math.max(dx,Math.min(x,dx+w-labelWidth));
+      const labelY = responder ? Math.min(dy+h-18,y+box.h*h) : Math.max(dy,y-18);
+      context.fillStyle = color; context.fillRect(labelX,labelY,labelWidth,18);
+      context.fillStyle = "#17342e"; context.fillText(text,labelX+5,labelY+13);
     }
   }
 
   function emptyReview(title, text) {
-    $("results").hidden = true; $("review-empty").hidden = false;
+    $("results").hidden = true; $("review-actions").hidden=true; $("review-empty").hidden = false;
     $("review-empty").querySelector("strong").textContent = title;
     $("review-empty").querySelector("p").textContent = text;
     $("event-count").textContent = "0";
@@ -275,7 +328,8 @@
     frames = []; events = []; selectedId = null;
     window.JolUpload.resetQuality();
     $("comparison").hidden=true;
-    emptyReview("Эпизодов пока нет", "Запустите анализ записи. Здесь появятся моменты, которые стоит пересмотреть.");
+    const sample=$("sample").value;
+    emptyReview("На что смотреть",sample==="custom" ? "Проследите за машиной и за теми, кто движется рядом. Разбор учитывает только видимые в кадре признаки." : scenes[mode][sample]);
     evidencePanel();
     draw();
   }
@@ -288,6 +342,7 @@
     $("results").hidden = false; $("review-empty").hidden = true;
     $("event-count").textContent = events.length;
     $("event-list").replaceChildren();
+    $("event-list").hidden=events.length===1;
     for (const e of events) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "event-choice";
@@ -302,26 +357,40 @@
     }
     const event = selectedEvent();
     const cancelled=ledger.cancelled(decisionKey(event));
-    $("event-why").textContent=event.reason;
-    $("decision-note").textContent=cancelled ? "Списание отменено. Баллы возвращены." : "ИИ автоматически учёл эпизод: −10 баллов.";
+    const isDemo=$("sample").value==="positive";
+    $("event-why").textContent=isDemo ? scenes[mode].outcome : event.reason;
+    $("review-actions").hidden=false;
+    const id=decisionKey(event);
+    const delta=runChanges.get(id);
+    $("decision-note").textContent=cancelled ? "Списание отменено. Эпизод исключён из рейтинга." :
+      delta===undefined ? "Эпизод уже учтён. Повторного списания нет." :
+      delta ? "За этот эпизод автоматически снято "+delta+" баллов." : "Эпизод учтён. Рейтинг уже достиг нуля.";
+    $("keyframe").onclick=()=>inspectFrame(keyTime(event));
     $("confirm").hidden=!cancelled;
     $("reject").hidden=cancelled;
     profile();
     evidencePanel(event);
     draw();
   }
+  function keyTime(event) {
+    return event.evidence?.neighborReaction?.time ?? event.evidence?.phases?.at(-1)?.t ?? event.start;
+  }
   function selectEvent(e, playClip) {
     selectedId = e.id;
     video.pause();
     video.currentTime = playClip ? Math.max(0,e.start-1.1) :
-      (e.evidence?.neighborReaction?.time ?? e.start);
+      keyTime(e);
     if (playClip) video.play().catch(() => {});
     review();
   }
   function decide(cancelled) {
     const event=selectedEvent();
     if (!event || busy) return;
-    ledger.setCancelled(decisionKey(event),cancelled);
+    const id=decisionKey(event);
+    const before=Number($("rating").textContent);
+    ledger.setCancelled(id,cancelled);
+    profile();
+    if (!cancelled) runChanges.set(id,before-Number($("rating").textContent));
     review();
   }
   function finishBusy() {
@@ -343,16 +412,8 @@
     $("video-error").hidden = true;
     $("video-source").textContent = custom ? "Своя запись" : "Синтетическая запись";
     $("analysis-status").textContent = custom ? "Файл: " + uploaded.name : "Демонстрационные записи синтетические.";
-    $("weave-tab").setAttribute("aria-pressed", String(mode === "weave"));
-    $("queue-tab").setAttribute("aria-pressed", String(mode === "queue"));
-    $("parking-tab").hidden=mode!=="parking";
-    $("parking-tab").setAttribute("aria-pressed", String(mode === "parking"));
-    $("video-heading").textContent = defaults[mode];
-    $("scene-intro").textContent = custom ? "Проверьте условия съёмки под плеером. Учёт будет в отдельном профиле этой записи." :
-      mode === "weave" ? ($("sample").value==="negative" ? "Сравните обычное перестроение с основной записью. Проверьте, пришлось ли соседу менять движение." : "Жёлтая машина возвращается перед синей. Посмотрите, как меняется движение соседней машины.") :
-      mode === "parking" ? "Сравните положение кузова с линией между местами во время заезда и после остановки." :
-      $("sample").value === "negative" ? "На этой записи машины ждут левую стрелку в одном ряду. Проверьте, сохранится ли их порядок." :
-      "Пока машины ждут левую стрелку, одна объезжает очередь справа. Проследите, где она возвращается в ряд.";
+    $("scenario").value=mode;
+    $("video-heading").textContent=scenes[mode].name;
     updateQuiz();
     sourceId = custom ? "" : mode + "-" + $("sample").value;
     uploadFingerprint="";
@@ -403,7 +464,7 @@
     $("analysis-status").textContent="Идёт обработка кадров в браузере.";
     const decoder=document.createElement("video");
     try {
-      if (!window.JolEngine || !window.JolWeights?.[mode]) throw new Error("Модуль анализа не загрузился. Проверьте файлы модели.");
+      if (!window.JolEngine || (!["hazards","courtyard"].includes(mode) && !window.JolWeights?.[mode])) throw new Error("Модуль анализа не загрузился. Проверьте файлы модели.");
       decoder.preload="auto"; decoder.muted=true;
       await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>complete(new Error("Не удалось открыть видео для анализа.")),7000);
@@ -436,17 +497,23 @@
       const example=$("sample").value;
       const quality = example==="custom" ? window.JolUpload.assess(frames,mode,length) : null;
       if (quality && !quality.enough) events=[];
+      runChanges=new Map();
       for (const event of events) {
-        ledger.register(decisionKey(event),{owner:owner(event),mode,start:event.start,at:Date.now()});
+        const id=decisionKey(event), target=owner(event);
+        const previous=ledger.entries(target);
+        if (previous.some(entry=>entry.id===id)) continue;
+        const before=Math.max(0,100-10*previous.filter(entry=>!entry.cancelled).length);
+        ledger.register(id,{owner:target,mode,start:event.start,at:Date.now()});
+        runChanges.set(id,Math.min(10,before));
       }
       profile();
       if (example!=="custom") {
         comparisonRuns.set(mode+"-"+example,events.length);
         const main=comparisonRuns.get(mode+"-positive"), control=comparisonRuns.get(mode+"-negative");
         $("comparison").hidden=false;
-        $("compare").textContent = example==="positive" ? "Сопоставить с контролем →" : "Открыть основной пример →";
+        $("compare").textContent = example==="positive" ? "Сравнить с записью без помехи" : "Сравнить с записью с помехой";
         $("comparison-result").textContent=main!==undefined && control!==undefined ?
-          "Эпизодов при анализе: основной пример — "+main+", контроль — "+control+"." : "";
+          "Найдено эпизодов: с помехой — "+main+", без помехи — "+control+"." : "";
       }
       $("analysis-status").textContent="Обработано кадров: " + count + " · 5 кадров/с · Эпизодов: " + events.length + ".";
       status(quality && !quality.enough ? "Мало данных" : "Проверено", quality && !quality.enough ? "limited" : "");
@@ -455,24 +522,30 @@
         if (quality && !quality.enough) {
           emptyReview(quality.title, "По этому фрагменту нельзя сделать вывод о наличии или отсутствии манёвра. Посмотрите показатели наблюдений под видео.");
         } else {
-          emptyReview("Кандидаты не найдены", "На обработанном фрагменте модель не выделила эпизодов для проверки.");
+          emptyReview("Помеха не обнаружена",example==="negative" ? scenes[mode].clear+" Баллы сохранены." : "На обработанном фрагменте нет признаков выбранной помехи. Баллы сохранены.");
         }
         evidencePanel();
         video.currentTime=0;
       }
     } catch(error) {
       if (generation!==version) return;
-      clearReview();
+      clearReview(); emptyReview("Не удалось разобрать запись",error.message+" Баллы сохранены.");
       $("analysis-status").textContent = "Анализ остановлен. " + error.message;
       status("Ошибка","error");
     } finally {
       decoder.removeAttribute("src"); decoder.load();
-      if (generation===version) finishBusy();
+      if (generation===version) {
+        finishBusy();
+        if (matchMedia("(max-width:760px)").matches) document.querySelector(".inspector").scrollIntoView({block:"start"});
+      }
     }
   }
-  $("weave-tab").onclick = () => { if (mode!=="weave") {mode="weave";loadSource();} };
-  $("queue-tab").onclick = () => { if (mode !== "queue") {mode="queue";loadSource();} };
-  $("parking-tab").onclick = () => { if (mode !== "parking") {mode="parking";loadSource();} };
+  $("scenario").onchange=()=>{
+    mode=$("scenario").value;
+    if ($("sample").value!=="custom") $("sample").value="positive";
+    try { const url=new URL(location.href);url.searchParams.set("scene",mode);history.replaceState(null,"",url); } catch {}
+    loadSource();
+  };
   $("sample").onchange=loadSource;
   $("upload").onchange = () => {
     const f=$("upload").files[0];
@@ -536,12 +609,6 @@
     }
   });
   new ResizeObserver(()=>draw()).observe($("frame"));
-  for (const card of document.querySelectorAll("[data-scene]")) {
-    card.onclick = () => {
-      mode=card.dataset.scene; $("sample").value="positive"; loadSource();
-      $("workbench").scrollIntoView({block:"start"}); $("video-heading").setAttribute("tabindex","-1"); $("video-heading").focus({preventScroll:true});
-    };
-  }
   $("confirm").onclick=()=>decide(false); $("reject").onclick=()=>decide(true);
   $("play").onclick=()=>{if(video.paused)video.play().catch(()=>{});else video.pause();};
   $("timeline").oninput=()=>{video.currentTime=Number($("timeline").value);};

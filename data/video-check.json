@@ -263,6 +263,139 @@
         80
       ],
       "observedLaneChange": true
+    },
+    {
+      "file": "hazards-negative.mp4",
+      "expected": false,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 60,
+      "framesWithCandidateTrack": [],
+      "method": "trajectory-rule"
+    },
+    {
+      "file": "hazards-positive.mp4",
+      "expected": true,
+      "detected": true,
+      "candidateTimes": [
+        10.2
+      ],
+      "evidence": [
+        {
+          "phases": [
+            {
+              "key": "stop",
+              "t": 6.4,
+              "label": "Машина остановилась в ряду",
+              "box": {
+                "x": 0.4125,
+                "y": 0.6111111111111112,
+                "w": 0.06875,
+                "h": 0.06666666666666667
+              }
+            },
+            {
+              "key": "detour",
+              "t": 6.8,
+              "label": "Следующая машина сменила ряд",
+              "box": {
+                "x": 0.3125,
+                "y": 0.4888888888888889,
+                "w": 0.05625,
+                "h": 0.12222222222222222
+              }
+            },
+            {
+              "key": "pass",
+              "t": 10.2,
+              "label": "Сосед объехал стоящую машину",
+              "box": {
+                "x": 0.4875,
+                "y": 0.45555555555555555,
+                "w": 0.06875,
+                "h": 0.06666666666666667
+              }
+            }
+          ],
+          "lateralShiftFraction": 0.1555555555555555,
+          "method": "trajectory-rule",
+          "neighborTrackId": 4,
+          "stationarySeconds": 4.799999999999999
+        }
+      ],
+      "framesAnalyzed": 60,
+      "framesWithCandidateTrack": [
+        60
+      ],
+      "method": "trajectory-rule"
+    },
+    {
+      "file": "courtyard-negative.mp4",
+      "expected": false,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 60,
+      "framesWithCandidateTrack": [],
+      "method": "trajectory-rule"
+    },
+    {
+      "file": "courtyard-positive.mp4",
+      "expected": true,
+      "detected": true,
+      "candidateTimes": [
+        9.8
+      ],
+      "evidence": [
+        {
+          "phases": [
+            {
+              "key": "block",
+              "t": 6.6,
+              "label": "Машина остановилась перед выездом",
+              "box": {
+                "x": 0.41875,
+                "y": 0.4444444444444444,
+                "w": 0.1,
+                "h": 0.07777777777777778
+              }
+            },
+            {
+              "key": "attempt",
+              "t": 7.6,
+              "label": "Сосед начал выезжать",
+              "box": {
+                "x": 0.45625,
+                "y": 0.25555555555555554,
+                "w": 0.03125,
+                "h": 0.14444444444444443
+              }
+            },
+            {
+              "key": "wait",
+              "t": 9.8,
+              "label": "Сосед остановился перед препятствием",
+              "box": {
+                "x": 0.45625,
+                "y": 0.28888888888888886,
+                "w": 0.03125,
+                "h": 0.14444444444444443
+              }
+            }
+          ],
+          "residentTravelFraction": 0.061111111111111116,
+          "exitGapFraction": 0.011111111111111127,
+          "method": "trajectory-rule",
+          "neighborTrackId": 2,
+          "stationarySeconds": 4.200000000000001
+        }
+      ],
+      "framesAnalyzed": 60,
+      "framesWithCandidateTrack": [
+        60
+      ],
+      "method": "trajectory-rule"
     }
   ],
   "monochromeStress": [
@@ -293,6 +426,42 @@
       "framesAnalyzed": 80,
       "framesWithCandidateTrack": [],
       "observedLaneChange": false
+    },
+    {
+      "file": "hazards-positive.mp4",
+      "expected": true,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 60,
+      "framesWithCandidateTrack": [],
+      "method": "trajectory-rule"
+    },
+    {
+      "file": "courtyard-positive.mp4",
+      "expected": true,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 60,
+      "framesWithCandidateTrack": [],
+      "method": "trajectory-rule"
+    }
+  ],
+  "ruleCounterexamples": [
+    {
+      "mode": "hazards",
+      "condition": "same obstruction, affected neighbour absent",
+      "expected": false,
+      "detected": false,
+      "framesAnalyzed": 60
+    },
+    {
+      "mode": "courtyard",
+      "condition": "same obstruction, affected neighbour absent",
+      "expected": false,
+      "detected": false,
+      "framesAnalyzed": 60
     }
   ]
 }

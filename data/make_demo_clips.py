@@ -1,4 +1,4 @@
-"""Render six fixed-camera synthetic teaching films. Run from any directory."""
+"""Render all ten fixed-camera synthetic teaching films. Run from any directory."""
 
 import base64
 import json
@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from scene_art import make_background, place_car
+from make_courtesy_clips import SCENARIOS, render_obstructions
 
 
 WIDTH, HEIGHT = 1280, 720
@@ -241,7 +242,8 @@ def preview_card(directory, mode, seconds):
         container.seek(int(seconds / stream.time_base), stream=stream)
         frame = next(frame for frame in container.decode(stream) if float(frame.time) >= seconds)
         crop = {"queue":(224,62,1056,530),"parking":(224,55,1056,523),
-                "weave":(270,108,1230,648)}[mode]
+                "weave":(270,108,1230,648),"hazards":(220,130,1084,616),
+                "courtyard":(270,18,1134,504)}[mode]
         image = frame.to_image().crop(crop).resize((560, 315), Image.Resampling.LANCZOS)
         image.save(output, quality=92, optimize=True)
     return output
@@ -250,7 +252,7 @@ def preview_card(directory, mode, seconds):
 def bundle_clips(directory=OUTPUT):
     """Embed original MP4 bytes so double-click launch also supports pixel analysis."""
     clips = {}
-    for mode in MODES:
+    for mode in (*MODES,*SCENARIOS):
         for kind in ("positive", "negative"):
             key = f"{mode}-{kind}"
             clips[key] = base64.b64encode((directory / f"{key}.mp4").read_bytes()).decode("ascii")
@@ -270,6 +272,7 @@ if __name__ == "__main__":
                 print(path.name, path.stat().st_size, flush=True)
                 paths.append(path)
             paths.append(preview_card(folder, mode, {"queue":8.9,"parking":11.8,"weave":10.5}[mode]))
+        paths.extend(render_obstructions(folder))
         bundle_clips(folder)
         for path in [*paths, folder / "offline-clips.js"]:
             path.replace(OUTPUT / path.name)

@@ -32,10 +32,17 @@
   let points = [];
   let queue = true;
   let weave = false;
+  let neighborDirection = 0;
+  let originY = null;
   let lastTime = 0;
   let range = 1;
 
   function measure(box, divider) {
+    if (neighborDirection) {
+      const y=box.y+box.h/2;
+      originY??=y;
+      return Math.max(0,neighborDirection*(y-originY)*100);
+    }
     if (weave) return (divider-box.y-box.h/2)*100;
     if (queue) return (box.x + box.w / 2 - divider) * 100;
     const widthAcross = Math.max(0, Math.min(divider - box.x, box.x + box.w - divider));
@@ -44,6 +51,7 @@
 
   function describe(value) {
     if (value === null) return "машина не видна";
+    if (neighborDirection) return format.format(value)+"% высоты кадра";
     if (weave) return format.format(Math.abs(value))+"% "+(value>=0?"выше":"ниже")+" линии";
     if (!queue) return format.format(value) + "% ширины за линией";
     if (Math.abs(value) < 0.05) return "центр на линии";
@@ -130,11 +138,14 @@
   function set({mode, event, frames, divider}) {
     queue = mode === "queue";
     weave = mode === "weave";
+    neighborDirection=mode==="courtyard"?1:mode==="hazards"?-1:0;
+    originY=null;
     if (weave) divider=.5;
     points = [];
     if (event) {
       for (const frame of frames) {
-        const box = frame.boxes.find(b => b.id === event.trackId);
+        const trackedId=neighborDirection?event.evidence.neighborTrackId:event.trackId;
+        const box = frame.boxes.find(b => b.id === trackedId);
         points.push({time: frame.time, value: box ? measure(box, divider) : null});
       }
     }
@@ -142,9 +153,11 @@
     if (!points.length) { details.open = false; return; }
     lastTime = points[points.length - 1].time;
     slider.max = lastTime;
-    range = queue || weave ? Math.max(5, Math.ceil(Math.max(...points.map(p => Math.abs(p.value || 0))) / 5) * 5) : 50;
-    title.textContent = queue || weave ? "Положение центра машины относительно разметки" : "Доля ширины машины за разделительной линией";
-    help.textContent = weave ? "Ноль — прерывистая линия между попутными рядами. Знак меняется при перестроении. Шкала показывает проценты высоты кадра." : queue
+    range = queue || weave || neighborDirection ? Math.max(5, Math.ceil(Math.max(...points.map(p => Math.abs(p.value || 0))) / 5) * 5) : 50;
+    title.textContent = neighborDirection ? (mode==="courtyard"?"Движение соседа к выезду":"Смещение следующей машины в соседний ряд") :
+      queue || weave ? "Положение центра машины относительно разметки" : "Доля ширины машины за разделительной линией";
+    help.textContent = neighborDirection ? "Ноль соответствует первому видимому положению соседа. Шкала показывает расстояние по вертикали изображения в процентах высоты кадра." :
+      weave ? "Ноль — прерывистая линия между попутными рядами. Знак меняется при перестроении. Шкала показывает проценты высоты кадра." : queue
       ? "Ноль — прерывистая линия. Выше нуля центр машины находится справа, в соседней попутной полосе. Ниже — слева, в очереди на поворот. Шкала показывает проценты ширины кадра."
       : "Ноль означает, что рамка машины целиком по одну сторону линии. Значение 50% означает, что линия делит рамку пополам.";
     redraw();

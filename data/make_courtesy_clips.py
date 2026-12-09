@@ -1,11 +1,10 @@
-"""Render the two 12-second comparisons for human review. Run from any directory."""
-from functools import lru_cache
+"""Render four 12-second obstruction and control clips from a fixed camera."""
 from math import atan2, degrees, sin, cos, pi
 from pathlib import Path
 
 import av
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 import scene_art as art
 
@@ -16,27 +15,7 @@ FPS = 25
 LENGTH = 12
 GOLD, BLUE, GREEN = (225, 154, 52), (57, 134, 172), (53, 143, 127)
 SILVER, BRICK, PLUM = (169, 174, 172), (162, 87, 81), (136, 100, 143)
-STORIES = {
-    'hazards': ('Остановка с аварийкой', 'Следите за синей машиной',
-                'Объезд', 'Свободная полоса',
-                ('Едет за жёлтой', 'Уходит влево', 'Возвращается вправо'),
-                ('Едет за жёлтой', 'Сохраняет свой ряд', 'Продолжает прямо')),
-    'courtyard': ('Место у выезда', 'Следите за зелёной машиной',
-                  'Выезд перекрыт', 'Выезд свободен',
-                  ('Стоит на месте', 'Ждёт у края места', 'Всё ещё во дворе'),
-                  ('Стоит на месте', 'Начинает выезжать', 'Покидает место')),
-}
-
-
-@lru_cache
-def font(size, bold=False):
-    files = ['segoeuib.ttf', 'DejaVuSans-Bold.ttf'] if bold else ['segoeui.ttf', 'DejaVuSans.ttf']
-    for name in files:
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            pass
-    return ImageFont.load_default(size)
+SCENARIOS = ("hazards","courtyard")
 
 
 def blend(t, start, end):
@@ -118,15 +97,7 @@ def moving(img, path, t, color, model='sedan', length=92, brake=False):
         art.place_car(img,x,y,angle,model,color,length=length,brake=brake)
 
 
-def trail(img, path, t, col):
-    points=[path(float(sec)) for sec in np.arange(max(0,t-4),t+.01,.12)]
-    if len(points)>1:
-        d=ImageDraw.Draw(img)
-        d.line(points,fill=(51,66,60),width=5)
-        d.line(points,fill=col,width=3)
-
-
-def street_frame(base,t,obstructed):
+def street_frame(base,t,obstructed,include_neighbor=True):
     img=base.copy()
     def yellow(u):
         if u<=3 or not obstructed:
@@ -138,10 +109,10 @@ def street_frame(base,t,obstructed):
             return -38+74*u,460
         return (-38+74*u-52*blend(u,4.2,9.0),
                 460-113*blend(u,5.6,7.8)+113*blend(u,9.95,12.2))
-    trail(img,blue,t,(155,217,241))
     for x,y,v,col,typ in [(91,235,58,SILVER,'suv'),(660,235,64,BRICK,'sedan'),(240,347,61,GREEN,'hatch'),(785,347,64,PLUM,'sedan')]:
         moving(img,lambda u:(x+u*v,y),t,col,typ)
-    moving(img,blue,t,BLUE,'suv',brake=obstructed and 4.5<t<6.2)
+    if include_neighbor:
+        moving(img,blue,t,BLUE,'suv',brake=obstructed and 4.5<t<6.2)
     moving(img,yellow,t,GOLD,brake=obstructed and t>3.05)
     if obstructed and t>5.05 and t%0.84 < .4:
         x,y=yellow(t); d=ImageDraw.Draw(img)
@@ -151,7 +122,7 @@ def street_frame(base,t,obstructed):
     return img
 
 
-def courtyard_frame(base,t,obstructed):
+def courtyard_frame(base,t,obstructed,include_neighbor=True):
     img=base.copy()
     for x,model,col in [(487,'hatch',BRICK),(807,'suv',SILVER)]:
         art.place_car(img,x,213,180,model,col,length=105)
@@ -166,10 +137,10 @@ def courtyard_frame(base,t,obstructed):
         turn=min(pi/2,(dist-72)/66)
         return (602+66*(1-cos(turn))+max(0,dist-72-66*pi/2),
                 286+66*sin(turn))
-    trail(img,resident,t,(144,227,194))
     dx,dy=resident(t+.01)[0]-resident(t-.01)[0],resident(t+.01)[1]-resident(t-.01)[1]
     angle=180 if abs(dx)+abs(dy)<.0001 else 90+degrees(atan2(dy,dx))
-    art.place_car(img,*resident(t),angle,'sedan',GREEN,length=103,brake=obstructed and t>8.5)
+    if include_neighbor:
+        art.place_car(img,*resident(t),angle,'sedan',GREEN,length=103,brake=obstructed and t>8.5)
     def arrive(u):
         if u<3.3 or not obstructed: return 96+111*u,346
         a=min(1,(u-3.3)/2.45)
@@ -178,34 +149,10 @@ def courtyard_frame(base,t,obstructed):
     return img
 
 
-def comparison(base,scene,t):
-    title,watch,top,bottom,top_notes,bottom_notes=STORIES[scene]
-    img=Image.new('RGB',SIZE,(245,244,236))
-    d=ImageDraw.Draw(img)
-    ink=(26,47,42); green=(32,104,82)
-    d.text((28,13),title,font=font(32,True),fill=ink)
-    d.text((1250,25),watch,font=font(24),fill=green,anchor='rt')
-    idx=0 if t<4 else 1 if t<9 else 2
-    for y,is_blocked,tag,detail in [(72,True,top,top_notes),(375,False,bottom,bottom_notes)]:
-        frame=(courtyard_frame if scene=='courtyard' else street_frame)(base,t,is_blocked)
-        crop=(0,122,1200,432) if scene=='courtyard' else (0,207,1200,517)
-        content=frame.crop(crop).resize((960,248),Image.Resampling.LANCZOS)
-        img.paste(content,(28,y+9))
-        panel_x=1009
-        d.line((panel_x,y+18,panel_x+46,y+18),fill=(176,104,54) if is_blocked else green,width=4)
-        d.text((panel_x,y+35),tag,font=font(22,True),fill=ink)
-        d.text((panel_x,y+97),detail[idx],font=font(19),fill=ink)
-        d.text((panel_x,y+165),'%.1f с' % t,font=font(21),fill=green)
-    d.line((28,353,1251,353),fill=(182,191,178),width=1)
-    d.text((28,665),'Две учебные записи с одинаковым началом',font=font(21),fill=ink)
-    d.line((553,682,1250,682),fill=(190,198,185),width=3)
-    d.line((553,682,553+int(697*t/LENGTH),682),fill=green,width=4)
-    return img
-
-
-def render(scene):
-    base=courtyard_base() if scene=='courtyard' else decorate_road()
-    with av.open(str(OUT/(scene+'.mp4')), 'w',options={'movflags':'+faststart'}) as container:
+def render(scene,positive,base,folder):
+    target=folder/f"{scene}-{'positive' if positive else 'negative'}.mp4"
+    make_frame={"courtyard":courtyard_frame,"hazards":street_frame}[scene]
+    with av.open(str(target), 'w',options={'movflags':'+faststart'}) as container:
         stream=container.add_stream('libx264',rate=FPS)
         stream.width,stream.height=SIZE
         stream.pix_fmt='yuv420p'
@@ -214,14 +161,28 @@ def render(scene):
         stream.options={'crf':'19','preset':'veryfast'}
         for i in range(FPS*LENGTH):
             t=i/FPS
-            frame=comparison(base,scene,t)
+            frame=make_frame(base,t,positive)
             for packet in stream.encode(av.VideoFrame.from_ndarray(np.asarray(frame),format='rgb24')):
                 container.mux(packet)
         for packet in stream.encode():
             container.mux(packet)
-    print(scene,flush=True)
+    return target
 
 
-if __name__=='__main__':
-    for name in STORIES:
-        render(name)
+def render_obstructions(folder):
+    from make_demo_clips import preview_card
+    paths=[]
+    for name in SCENARIOS:
+        base=courtyard_base() if name=="courtyard" else decorate_road()
+        paths.extend(render(name,positive,base,folder) for positive in (True,False))
+        paths.append(preview_card(folder,name,9.6 if name=="hazards" else 10.2))
+    return paths
+
+
+if __name__=="__main__":
+    from tempfile import TemporaryDirectory
+    from make_demo_clips import bundle_clips
+    with TemporaryDirectory(prefix="jol-render-",dir=OUT) as staging:
+        for path in render_obstructions(Path(staging)):
+            path.replace(OUT/path.name)
+    bundle_clips(OUT)

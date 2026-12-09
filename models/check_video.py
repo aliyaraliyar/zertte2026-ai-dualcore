@@ -1,10 +1,11 @@
-"""Check the six compressed MP4 fixtures with the same JS inference used by the UI.
+"""Check ten compressed MP4 fixtures and two no-neighbour counterexamples.
 
 Requires Python 3.10+, av, numpy, and Node.js 18+ on PATH.
 """
 from pathlib import Path
 import json
 import subprocess
+import sys
 
 import av
 
@@ -45,11 +46,7 @@ def check(path,desaturate=False):
                 rgba = rgba.copy()
                 rgba[:,:,:3] = rgba[:,:,:3].mean(axis=2,keepdims=True).astype("uint8")
             chunks.append(rgba.tobytes())
-    completed = subprocess.run(
-        ["node","-e",RUNNER,mode,str(WIDTH),str(HEIGHT),str(FPS)],
-        cwd=ROOT,input=b"".join(chunks),capture_output=True,check=True,
-    )
-    run = json.loads(completed.stdout)
+    run=analyze_pixels(mode,chunks)
     events = run["events"]
     result={"file":path.name,"expected":label=="positive","detected":bool(events),
             "candidateTimes":[round(s["time"],2) for s in events],
@@ -58,14 +55,39 @@ def check(path,desaturate=False):
             "framesWithCandidateTrack":[run["appearances"][str(s["trackId"])] for s in events]}
     if mode=="weave":
         result["observedLaneChange"]=run["sawSingleLaneChange"]
+    if mode in ("courtyard","hazards"):
+        result["method"]="trajectory-rule"
     return result
 
 
+def analyze_pixels(mode,chunks):
+    completed=subprocess.run(["node","-e",RUNNER,mode,str(WIDTH),str(HEIGHT),str(FPS)],
+        cwd=ROOT,input=b"".join(chunks),capture_output=True,check=True)
+    return json.loads(completed.stdout)
+
+
+def counterexample(mode):
+    """Same road/blocker trajectories, with only the affected neighbour removed."""
+    sys.path.insert(0,str(ROOT/"data"))
+    from make_courtesy_clips import LENGTH, courtyard_base, courtyard_frame, decorate_road, street_frame
+    from PIL import Image
+    make_base,make_frame=(courtyard_base,courtyard_frame) if mode=="courtyard" else (decorate_road,street_frame)
+    base=make_base()
+    frames=(make_frame(base,i/FPS,True,include_neighbor=False)
+            .resize((WIDTH,HEIGHT),Image.Resampling.BILINEAR).convert("RGBA").tobytes()
+            for i in range(FPS*LENGTH))
+    result=analyze_pixels(mode,frames)
+    assert not result["events"], f"{mode}: a lone stationary vehicle should not trigger"
+    return {"mode":mode,"condition":"same obstruction, affected neighbour absent",
+            "expected":False,"detected":False,"framesAnalyzed":result["frameCount"]}
+
+
 if __name__ == "__main__":
-    paths=[ROOT/"data"/f"{mode}-{label}.mp4" for mode in ("parking","queue","weave") for label in ("negative","positive")]
+    paths=[ROOT/"data"/f"{mode}-{label}.mp4" for mode in ("parking","queue","weave","hazards","courtyard") for label in ("negative","positive")]
     results=[check(path) for path in paths]
     stress=[check(path,True) for path in paths if "positive" in path.stem]
-    report={"fixtureResults":results,"monochromeStress":stress}
+    report={"fixtureResults":results,"monochromeStress":stress,
+            "ruleCounterexamples":[counterexample(m) for m in ("hazards","courtyard")]}
     if any(len(row["candidateTimes"]) != int(row["expected"]) for row in results):
         raise SystemExit("A normal fixture failed")
     if any(n != row["framesAnalyzed"] for row in results for n in row["framesWithCandidateTrack"]):
@@ -88,13 +110,19 @@ if __name__ == "__main__":
             assert proof["phases"][-1]["t"]>row["candidateTimes"][0]
         if row["file"].startswith("weave"):
             assert row["observedLaneChange"], "Control must contain a visible, ordinary lane change"
-        if row["expected"] and not row["file"].startswith("parking"):
+        if row["expected"] and row["file"].startswith(("queue","weave")):
             neighbor=row["evidence"][0]["neighborReaction"]
             assert neighbor["beforeSpeed"]-neighbor["afterSpeed"]>=.010
             assert neighbor["afterSpeed"]<=neighbor["beforeSpeed"]*.65
         if row["file"]=="parking-positive.mp4":
             proof=row["evidence"][0]
             assert proof["stationarySeconds"]>0 and proof["lineOverlapFraction"]>0
+        if row["file"] in ("hazards-positive.mp4","courtyard-positive.mp4"):
+            proof=row["evidence"][0]
+            keys=[p["key"] for p in proof["phases"]]
+            assert keys==(["stop","detour","pass"] if row["file"].startswith("hazards") else ["block","attempt","wait"])
+            assert all(a["t"]<b["t"] for a,b in zip(proof["phases"],proof["phases"][1:]))
+            assert proof["neighborTrackId"] and proof["method"]=="trajectory-rule"
     data_path=ROOT/"data"
     print(json.dumps(report,ensure_ascii=False,indent=2))
     (data_path/"video-check.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

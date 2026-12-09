@@ -276,8 +276,82 @@
     };
   }
 
+  function heldPosition(state,box,time,tolerance) {
+    if (!state.anchor || Math.hypot(box.cx-state.anchor.x,box.cy-state.anchor.y)>tolerance) {
+      state.anchor={x:box.cx,y:box.cy,t:time};
+    }
+    return time-state.anchor.t;
+  }
+
+  function detourEvidence(blocker,neighbor,pair,time) {
+    const b=blocker.box,n=neighbor.box;
+    const dx=n.cx-b.cx, shift=pair.y-n.cy;
+    if (!pair.detour && shift>.07 && dx>-.28 && dx<.025) {
+      pair.detour=mark("detour",time,"Следующая машина сменила ряд",n);
+    }
+    if (!pair.detour) return null;
+    pair.shift=Math.max(pair.shift,shift);
+    if (n.x < b.x+b.w-.006 || shift<.065) return null;
+    return {phases:[pair.detour,mark("pass",time,"Сосед объехал стоящую машину",n)],
+      lateralShiftFraction:pair.shift};
+  }
+
+  function exitEvidence(blocker,neighbor,pair,time) {
+    const b=blocker.box,n=neighbor.box;
+    const displacement=n.cy-pair.y;
+    const aligned=Math.abs(n.cx-b.cx)<b.w*.52 && Math.abs(n.cx-pair.x)<.035;
+    if (!aligned || n.cy>b.cy) return null;
+    if (!pair.attempt && displacement>.022) {
+      pair.attempt=mark("attempt",time,"Сосед начал выезжать",n);
+    }
+    if (!pair.attempt) return null;
+    const still=heldPosition(pair,n,time,.0065);
+    const gap=b.y-(n.y+n.h);
+    if (still<.95 || displacement<.031 || gap<-.01 || gap>.09) return null;
+    return {phases:[pair.attempt,mark("wait",time,"Сосед остановился перед препятствием",n)],
+      residentTravelFraction:displacement,exitGapFraction:Math.max(0,gap)};
+  }
+
+  function obstructionEvent(mode,track,visible,time) {
+    const b=track.box,road=mode==="hazards";
+    const onApproach=road ? b.cy>.56 && b.cy<.7 : b.cy>.41 && b.cy<.56;
+    // An already parked object and an object passing through never establish
+    // an obstruction on their own. Confirm an arrival and a stationary interval.
+    if (!onApproach || b.cx-track.first.cx<.08) return null;
+    const s=track.obstruction;
+    const still=heldPosition(s,b,time,.0065);
+    if (still<.85) {s.stopped=null;s.pairs.clear();return null;}
+    s.stopped ||= mark(road?"stop":"block",time,road?"Машина остановилась в ряду":
+      "Машина остановилась перед выездом",b);
+    for (const neighbor of visible) {
+      if (neighbor===track) continue;
+      const n=neighbor.box;
+      let pair=s.pairs.get(neighbor.id);
+      if (!pair) {
+        const first=neighbor.first;
+        const eligible=road
+          ? n.cx<b.cx && n.cx>b.cx-.42 && Math.abs(first.cy-b.cy)<.055 && Math.abs(n.cy-b.cy)<.06
+          : n.cy<b.cy-.11 && n.cy>b.cy-.27 && Math.abs(n.cx-b.cx)<b.w*.52 &&
+            Math.abs(first.cy-n.cy)<.013 && neighbor.born<time-.6;
+        if (!eligible) continue;
+        pair={x:n.cx,y:road?first.cy:n.cy,shift:0};
+        s.pairs.set(neighbor.id,pair);
+      }
+      const result=road?detourEvidence(track,neighbor,pair,time):exitEvidence(track,neighbor,pair,time);
+      if (!result) continue;
+      const evidence={...result,phases:[s.stopped,...result.phases],method:"trajectory-rule",
+        neighborTrackId:neighbor.id,stationarySeconds:still};
+      return {id:mode+"-"+track.id,trackId:track.id,time,start:s.stopped.t,end:time,type:mode,
+        score:null,box:plainBox(b),evidence,reason:road
+          ?"Машина остановилась в ряду. Следовавший за ней автомобиль перешёл в соседнюю полосу и проехал мимо."
+          :"Машина остановилась поперёк пути выезда. Другая машина начала выезжать и остановилась перед ней."};
+    }
+    return null;
+  }
+
   function create(mode, calibration = {}) {
-    if (!["queue","parking","weave"].includes(mode)) throw new Error("Unknown scene mode");
+    const rule=mode==="hazards" || mode==="courtyard";
+    if (!rule && !["queue","parking","weave"].includes(mode)) throw new Error("Unknown scene mode");
     const cfg={dividerX:.5,dividerY:.5,frontY:.48,...calibration};
     let tracks=[], events=[], nextId=1, previous=-1;
     return {push(image,time) {
@@ -288,7 +362,8 @@
       const used=matchTracks(tracks, boxes, time);
       boxes.forEach((b,i) => {
         if (!used.has(i)) tracks.push({id:nextId++,first:b,box:b,history:[],
-          born:time,last:time,since:null,event:null,parking:{},weave:{changes:0},maneuver:{
+          born:time,last:time,since:null,event:null,parking:{},weave:{changes:0},
+          obstruction:rule?{pairs:new Map()}:null,maneuver:{
             passed:new Set(),maxProgress:0}});
       });
       const visible=tracks.filter(t => t.last===time);
@@ -300,6 +375,14 @@
       }
       for (const track of visible) {
         const b=track.box;
+        if (rule) {
+          observations.push({id:track.id,features:[],score:null,box:plainBox(b)});
+          if (!track.event) {
+            track.event=obstructionEvent(mode,track,visible,time);
+            if (track.event) events.push(track.event);
+          }
+          continue;
+        }
         const f=features(mode,track,visible,cfg,time);
         const model=root.JolWeights?.[mode];
         const score=model ? sigmoid(f.reduce((s,v,i)=>s+v*model.weights[i],model.bias)) : 0;
