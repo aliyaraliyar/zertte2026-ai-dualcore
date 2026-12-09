@@ -6,12 +6,12 @@
   const context = overlay.getContext("2d");
   const sampleCanvas = document.createElement("canvas");
   const pixelReader = sampleCanvas.getContext("2d", {willReadFrequently: true});
-  const defaults = {queue: "Без очереди на поворот", parking: "Парковка на два места"};
-  const storeKey = "jol.educational.decisions.v2";
-  let mode = "queue", sourceId = "", objectUrl = "", uploaded = null, sourceReady = false;
+  const defaults = {weave:"Шашки в потоке",queue: "Без очереди на поворот", parking: "Парковка на два места"};
+  const ledger = window.JolLedger;
+  let mode = "weave", sourceId = "", objectUrl = "", uploaded = null, sourceReady = false;
   let frames = [], events = [], selectedId = null, busy = false, version = 0;
   let analysisComplete = false;
-  let decisions = {};
+  let uploadFingerprint = "";
   const comparisonRuns = new Map();
   let comparisonTarget = "";
   const offlineUrls = new Map();
@@ -114,6 +114,13 @@
     if (Number.isFinite(evidence?.passedVehicles)) stat("Опережено машин",evidence.passedVehicles);
     if (Number.isFinite(evidence?.stationarySeconds)) stat("Без движения",decimal(evidence.stationarySeconds));
     if (Number.isFinite(evidence?.lineOverlapFraction)) stat("Ширина рамки за линией",Math.round(evidence.lineOverlapFraction*100)+"%");
+    const reaction=evidence?.neighborReaction;
+    if (reaction) {
+      const axis=reaction.axis==="x" ? "ширины" : "высоты";
+      const fmt=value=>(100*value).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2});
+      stat("Скорость соседа в кадре",fmt(reaction.beforeSpeed)+" → "+fmt(reaction.afterSpeed)+"% "+axis+" кадра/с");
+    }
+    if (Number.isFinite(evidence?.laneChanges)) stat("Смены полосы",evidence.laneChanges);
     const gap=evidence?.followingGap;
     if (gap && Number.isFinite(gap.gapFractionOfFrame)) {
       stat("Просвет до машины сзади",(100*gap.gapFractionOfFrame).toLocaleString("ru-RU",{maximumFractionDigits:1})+"% высоты кадра");
@@ -150,29 +157,9 @@
     }
     return offlineUrls.get(key);
   }
-  try {
-    const saved = JSON.parse(localStorage.getItem(storeKey) || "{}");
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
-      for (const [key, record] of Object.entries(saved)) {
-        if (!record || !["confirmed","rejected"].includes(record.decision) ||
-            !Object.hasOwn(defaults,record.mode) || !Number.isFinite(record.at)) continue;
-        // The previous road model observed an entirely different manoeuvre.
-        if (record.mode === "queue" && record.scenario !== "left-turn-queue") continue;
-        let parts;
-        try { parts = JSON.parse(key); } catch { continue; }
-        if (!Array.isArray(parts) || ![3,6].includes(parts.length)) continue;
-        // Older records also keyed a decision by the line calibration and event time.
-        // Tracking precedes calibration, and each vehicle track can have one event per mode.
-        const track = parts.length === 6 ? parts[4] : parts[2];
-        const stableKey = JSON.stringify([parts[0],record.mode,track]);
-        if (!decisions[stableKey] || record.at >= decisions[stableKey].at) decisions[stableKey] = record;
-      }
-    }
-  } catch { /* Browsers with disabled storage can run the full demo in memory. */ }
-
-  function persist() {
-    try { localStorage.setItem(storeKey, JSON.stringify(decisions)); }
-    catch { $("profile-note").textContent = "Решения доступны до закрытия страницы."; }
+  function owner(event=selectedEvent()) {
+    if ($("sample").value==="custom") return "upload:"+uploadFingerprint+":"+(event?.trackId ?? "unselected");
+    return mode==="parking" ? "demo-parking" : "demo-road";
   }
   function stamp(t) {
     const seconds = Math.max(0, Math.floor(t || 0));
@@ -184,23 +171,27 @@
     $("video-status").dataset.state = state;
   }
   function profile() {
-    const records = Object.values(decisions).sort((a,b) => b.at - a.at);
-    const confirmed = records.filter(r => r.decision === "confirmed").length;
-    const points = Math.max(0, 100 - 10 * confirmed);
-    $("rating").textContent = points;
-    $("rating-meter").style.width = points + "%";
-    $("rating-label").textContent = confirmed >= 3 ? "Повторные эпизоды · разбор" :
-      confirmed ? "Учебное предупреждение" : "Стартовый рейтинг";
-    $("profile-note").textContent = confirmed
-      ? "Подтверждено эпизодов: " + confirmed + ". Каждое подтверждение снимает 10 баллов."
-      : "Решения проверяющего сохраняются в этом браузере.";
+    const records=ledger.entries(owner());
+    const count=records.filter(r=>!r.cancelled).length;
+    const points=Math.max(0,100-10*count);
+    $("rating").textContent=points;
+    $("rating-meter").style.width=points+"%";
+    $("rating-label").textContent=count ? "Учтено эпизодов: "+count : "Стартовый рейтинг";
+    const custom=$("sample").value==="custom";
+    $("profile-source").textContent=custom
+      ? (selectedEvent() ? "Своя запись · машина #"+selectedEvent().trackId : "Своя запись · трек пока не выбран")
+      : mode==="parking" ? "Вымышленный водитель · Зелёная машина" : "Вымышленный водитель · Жёлтая машина";
+    $("profile-note").textContent=records.length
+      ? "Каждый учтённый эпизод — минус 10. Повторный разбор сохраняет счёт."
+      : "Когда ИИ обнаружит эпизод, рейтинг автоматически снизится на 10 баллов.";
+    if (!ledger.persistent) $("profile-note").textContent+=" История доступна до закрытия страницы.";
     $("history-count").textContent = records.length;
     $("history-list").replaceChildren();
     records.forEach(r => {
       const row = document.createElement("li");
       const label = document.createElement("span"), result = document.createElement("b");
       label.textContent = defaults[r.mode] + " · " + stamp(r.start);
-      result.textContent = r.decision === "confirmed" ? "Подтверждено" : "Отклонено";
+      result.textContent = r.cancelled ? "Списание отменено" : "−10 · учтено";
       row.append(label, result); $("history-list").append(row);
     });
     $("reset").disabled = !records.length;
@@ -249,7 +240,8 @@
         }
       }
       const marked = box.id === selected?.trackId;
-      const color = marked ? "#ffae7c" : "#9ce0c0";
+      const responder=box.id===selected?.evidence?.neighborReaction?.trackId;
+      const color = marked ? "#ffae7c" : responder ? "#94defa" : "#9ce0c0";
       const x = dx + box.x*w, y = dy + box.y*h;
       if (marked) {
         context.beginPath();
@@ -266,7 +258,7 @@
       context.lineWidth = marked ? 2.5 : 1.3; context.strokeStyle = color;
       context.strokeRect(x,y,box.w*w,box.h*h);
       context.font = "bold 11px Consolas, monospace";
-      const text = "#" + box.id, labelWidth = context.measureText(text).width + 8;
+      const text = "#" + box.id + (responder ? " · сосед" : ""), labelWidth = context.measureText(text).width + 8;
       context.fillStyle = color; context.fillRect(x,Math.max(dy,y-15),labelWidth,15);
       context.fillStyle = "#17342e"; context.fillText(text,x+4,Math.max(dy,y-15)+11);
     }
@@ -289,7 +281,7 @@
   }
   function selectedEvent() { return events.find(e => e.id === selectedId); }
   function decisionKey(e) {
-    return JSON.stringify([sourceId,mode,e.id]);
+    return JSON.stringify([owner(e),sourceId,mode,e.id]);
   }
   function review() {
     if (!events.length) return;
@@ -309,31 +301,32 @@
       $("event-list").append(button);
     }
     const event = selectedEvent();
-    const state = decisions[decisionKey(event)]?.decision;
-    $("event-why").textContent = event.reason;
-    $("decision-note").textContent = state === "confirmed" ? "Подтверждено проверяющим. Рейтинг пересчитан." :
-      state === "rejected" ? "Отклонено проверяющим." : "Проверьте контекст по видео и выберите решение.";
-    $("confirm").disabled = state === "confirmed";
-    $("reject").disabled = state === "rejected";
+    const cancelled=ledger.cancelled(decisionKey(event));
+    $("event-why").textContent=event.reason;
+    $("decision-note").textContent=cancelled ? "Списание отменено. Баллы возвращены." : "ИИ автоматически учёл эпизод: −10 баллов.";
+    $("confirm").hidden=!cancelled;
+    $("reject").hidden=cancelled;
+    profile();
     evidencePanel(event);
     draw();
   }
   function selectEvent(e, playClip) {
     selectedId = e.id;
     video.pause();
-    video.currentTime = playClip ? Math.max(0,e.start-1.1) : 0;
+    video.currentTime = playClip ? Math.max(0,e.start-1.1) :
+      (e.evidence?.neighborReaction?.time ?? e.start);
     if (playClip) video.play().catch(() => {});
     review();
   }
-  function decide(decision) {
-    const e = selectedEvent();
-    if (!e || busy) return;
-    decisions[decisionKey(e)] = {decision, mode, scenario:mode === "queue" ? "left-turn-queue" : "parking", start:e.start, at:Date.now()};
-    profile(); persist(); review();
+  function decide(cancelled) {
+    const event=selectedEvent();
+    if (!event || busy) return;
+    ledger.setCancelled(decisionKey(event),cancelled);
+    review();
   }
   function finishBusy() {
     busy = false; $("progress").hidden = true;
-    $("analyze").firstElementChild.textContent = $("sample").value === "custom" ? "Проверить манёвр" : "Запустить анализ";
+    $("analyze").firstElementChild.textContent = "Разобрать запись";
     $("sample").disabled = $("upload").disabled = false;
     $("divider").disabled = $("front").disabled = false;
     syncPlayer();
@@ -341,7 +334,8 @@
   async function loadSource() {
     const generation = ++version;
     sourceReady=false;
-    finishBusy(); video.pause(); clearReview();
+    video.pause(); video.removeAttribute("src"); video.load();
+    finishBusy(); clearReview();
     const custom = $("sample").value === "custom" && uploaded;
     $("custom-controls").hidden = !custom;
     window.JolUpload.source(mode,custom);
@@ -349,19 +343,29 @@
     $("video-error").hidden = true;
     $("video-source").textContent = custom ? "Своя запись" : "Синтетическая запись";
     $("analysis-status").textContent = custom ? "Файл: " + uploaded.name : "Демонстрационные записи синтетические.";
+    $("weave-tab").setAttribute("aria-pressed", String(mode === "weave"));
     $("queue-tab").setAttribute("aria-pressed", String(mode === "queue"));
+    $("parking-tab").hidden=mode!=="parking";
     $("parking-tab").setAttribute("aria-pressed", String(mode === "parking"));
     $("video-heading").textContent = defaults[mode];
-    $("scene-intro").textContent = custom ? "Совместите границу с разметкой на своей записи и проверьте, хватает ли наблюдений для разбора." :
+    $("scene-intro").textContent = custom ? "Проверьте условия съёмки под плеером. Учёт будет в отдельном профиле этой записи." :
+      mode === "weave" ? ($("sample").value==="negative" ? "Сравните обычное перестроение с основной записью. Проверьте, пришлось ли соседу менять движение." : "Жёлтая машина возвращается перед синей. Посмотрите, как меняется движение соседней машины.") :
       mode === "parking" ? "Сравните положение кузова с линией между местами во время заезда и после остановки." :
       $("sample").value === "negative" ? "На этой записи машины ждут левую стрелку в одном ряду. Проверьте, сохранится ли их порядок." :
       "Пока машины ждут левую стрелку, одна объезжает очередь справа. Проследите, где она возвращается в ряд.";
     updateQuiz();
-    sourceId = custom ? JSON.stringify([uploaded.name,uploaded.size,uploaded.lastModified]) :
-      mode + "-" + $("sample").value;
+    sourceId = custom ? "" : mode + "-" + $("sample").value;
+    uploadFingerprint="";
+    profile();
     if (!custom) { $("divider").value = 50; $("front").value = 48; }
     status("Загрузка");
     try {
+      if (custom) {
+        const fileId=await ledger.fileId(uploaded);
+        if (generation!==version) return;
+        uploadFingerprint=fileId;
+        sourceId="file:"+fileId;
+      }
       const src = custom ? objectUrl : await sampleUrl(sourceId);
       if (generation !== version) return;
       video.src = src;
@@ -431,6 +435,11 @@
       analysisComplete = true;
       const example=$("sample").value;
       const quality = example==="custom" ? window.JolUpload.assess(frames,mode,length) : null;
+      if (quality && !quality.enough) events=[];
+      for (const event of events) {
+        ledger.register(decisionKey(event),{owner:owner(event),mode,start:event.start,at:Date.now()});
+      }
+      profile();
       if (example!=="custom") {
         comparisonRuns.set(mode+"-"+example,events.length);
         const main=comparisonRuns.get(mode+"-positive"), control=comparisonRuns.get(mode+"-negative");
@@ -461,6 +470,7 @@
       if (generation===version) finishBusy();
     }
   }
+  $("weave-tab").onclick = () => { if (mode!=="weave") {mode="weave";loadSource();} };
   $("queue-tab").onclick = () => { if (mode !== "queue") {mode="queue";loadSource();} };
   $("parking-tab").onclick = () => { if (mode !== "parking") {mode="parking";loadSource();} };
   $("sample").onchange=loadSource;
@@ -532,10 +542,20 @@
       $("workbench").scrollIntoView({block:"start"}); $("video-heading").setAttribute("tabindex","-1"); $("video-heading").focus({preventScroll:true});
     };
   }
-  $("confirm").onclick=()=>decide("confirmed"); $("reject").onclick=()=>decide("rejected");
+  $("confirm").onclick=()=>decide(false); $("reject").onclick=()=>decide(true);
   $("play").onclick=()=>{if(video.paused)video.play().catch(()=>{});else video.pause();};
   $("timeline").oninput=()=>{video.currentTime=Number($("timeline").value);};
-  $("reset").onclick=()=>{if(window.confirm("Удалить решения учебного профиля в этом браузере?")){decisions={};profile();persist();if(events.length)review();}};
+  $("reset").onclick=()=>{
+    if (!window.confirm("Сбросить только этот учебный профиль до 100 баллов?")) return;
+    ledger.reset(owner()); clearReview(); profile();
+    $("analysis-status").textContent="Профиль сброшен. Разберите запись, чтобы выполнить новый расчёт.";
+  };
+  window.addEventListener("storage",e=>{
+    if (ledger.relevant(e.key)) {
+      if (selectedEvent() && !ledger.entries(owner()).some(item=>item.id===decisionKey(selectedEvent()))) clearReview();
+      if (selectedEvent()) review(); else profile();
+    }
+  });
   video.addEventListener("loadeddata",()=>{
     if ($("sample").value==="custom" && (!video.videoWidth || !Number.isFinite(video.duration) || video.duration<=0)) {
       showLoadError("Нужна запись с видеодорожкой и известной длительностью. Попробуйте MP4 с видео H.264.");

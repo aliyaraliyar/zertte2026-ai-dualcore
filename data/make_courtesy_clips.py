@@ -1,6 +1,6 @@
-"""Render the three 12-second cases for human review. Run from any directory."""
+"""Render the two 12-second comparisons for human review. Run from any directory."""
 from functools import lru_cache
-from math import atan2, degrees
+from math import atan2, degrees, sin, cos, pi
 from pathlib import Path
 
 import av
@@ -17,9 +17,14 @@ LENGTH = 12
 GOLD, BLUE, GREEN = (225, 154, 52), (57, 134, 172), (53, 143, 127)
 SILVER, BRICK, PLUM = (169, 174, 172), (162, 87, 81), (136, 100, 143)
 STORIES = {
-    'weave': ('Перестроения в потоке', ('Машины едут в своих рядах', 'Жёлтая машина меняет ряд и опережает синюю', 'Ещё одна смена ряда перед соседней машиной')),
-    'hazards': ('Остановка с аварийкой', ('В правом ряду движутся две машины', 'Жёлтая машина замедляется и включает аварийку', 'Синей машине приходится объезжать стоящую')),
-    'courtyard': ('Перекрытый выезд из двора', ('Машина во дворе стоит перед свободным выездом', 'Жёлтая машина останавливается поперёк выезда с места', 'Выезд с места закрыт. Проезд вдоль дома стал уже')),
+    'hazards': ('Остановка с аварийкой', 'Следите за синей машиной',
+                'Объезд', 'Свободная полоса',
+                ('Едет за жёлтой', 'Уходит влево', 'Возвращается вправо'),
+                ('Едет за жёлтой', 'Сохраняет свой ряд', 'Продолжает прямо')),
+    'courtyard': ('Место у выезда', 'Следите за зелёной машиной',
+                  'Выезд перекрыт', 'Выезд свободен',
+                  ('Стоит на месте', 'Ждёт у края места', 'Всё ещё во дворе'),
+                  ('Стоит на месте', 'Начинает выезжать', 'Покидает место')),
 }
 
 
@@ -39,8 +44,8 @@ def blend(t, start, end):
     return u*u*u*(10 + u*(-15 + 6*u))
 
 
-def decorate_road(scene):
-    img = art._asphalt(*SIZE, 287 if scene == 'weave' else 432)
+def decorate_road():
+    img = art._asphalt(*SIZE, 432)
     d = ImageDraw.Draw(img)
     for y0,y1 in [(-10,175),(519,730)]:
         art._floor(d,(-10,y0,1290,y1),y0+421,(166,163,148))
@@ -113,62 +118,93 @@ def moving(img, path, t, color, model='sedan', length=92, brake=False):
         art.place_car(img,x,y,angle,model,color,length=length,brake=brake)
 
 
-def street_frame(base,t,scene):
+def trail(img, path, t, col):
+    points=[path(float(sec)) for sec in np.arange(max(0,t-4),t+.01,.12)]
+    if len(points)>1:
+        d=ImageDraw.Draw(img)
+        d.line(points,fill=(51,66,60),width=5)
+        d.line(points,fill=col,width=3)
+
+
+def street_frame(base,t,obstructed):
     img=base.copy()
-    if scene=='weave':
-        def path(u):
-            return 111+87*u,347+113*blend(u,2.5,4.6)-113*blend(u,6.3,8.5)-112*blend(u,9,11.2)
-        for x,y,v,col,typ in [(370,347,40,BLUE,'suv'),(715,347,43,PLUM,'sedan'),(495,460,47,SILVER,'hatch'),(-188,460,46,BRICK,'sedan'),(40,235,63,GREEN,'hatch'),(760,235,46,SILVER,'suv'),(357,235,45,BRICK,'sedan')]:
-            moving(img,lambda u:(x+v*u,y),t,col,typ)
-        moving(img,path,t,GOLD)
-    else:
-        # A constant approach speed tapers continuously to zero under braking.
-        def yellow(u):
-            if u<=3: return 241+78*u,460
-            a=min(1,(u-3)/2.5)
-            return 475+195*(a-.5*a*a),460
-        for x,y,v,col,typ in [(91,235,58,SILVER,'suv'),(660,235,64,BRICK,'sedan'),(240,347,61,GREEN,'hatch'),(785,347,64,PLUM,'sedan')]:
-            moving(img,lambda u:(x+u*v,y),t,col,typ)
-        def detour(u):
-            return -78+74*u,460-113*blend(u,5.6,7.8)+113*blend(u,9.95,12.5)
-        moving(img,detour,t,BLUE,'suv')
-        moving(img,yellow,t,GOLD,brake=t>3.05)
-        if t>5.05 and t%0.84 < .4:
-            x,y=yellow(t); d=ImageDraw.Draw(img)
-            for dx in (-38,38):
-                for dy in (-16,16):
-                    d.ellipse((x+dx-3,y+dy-2,x+dx+3,y+dy+2),fill=(255,186,61),outline=(255,222,131))
+    def yellow(u):
+        if u<=3 or not obstructed:
+            return 241+78*u,460
+        a=min(1,(u-3)/2.5)
+        return 475+195*(a-.5*a*a),460
+    def blue(u):
+        if not obstructed:
+            return -38+74*u,460
+        return (-38+74*u-52*blend(u,4.2,9.0),
+                460-113*blend(u,5.6,7.8)+113*blend(u,9.95,12.2))
+    trail(img,blue,t,(155,217,241))
+    for x,y,v,col,typ in [(91,235,58,SILVER,'suv'),(660,235,64,BRICK,'sedan'),(240,347,61,GREEN,'hatch'),(785,347,64,PLUM,'sedan')]:
+        moving(img,lambda u:(x+u*v,y),t,col,typ)
+    moving(img,blue,t,BLUE,'suv',brake=obstructed and 4.5<t<6.2)
+    moving(img,yellow,t,GOLD,brake=obstructed and t>3.05)
+    if obstructed and t>5.05 and t%0.84 < .4:
+        x,y=yellow(t); d=ImageDraw.Draw(img)
+        for dx in (-38,38):
+            for dy in (-16,16):
+                d.ellipse((x+dx-3,y+dy-2,x+dx+3,y+dy+2),fill=(255,186,61),outline=(255,222,131))
     return img
 
 
-def courtyard_frame(base,t):
+def courtyard_frame(base,t,obstructed):
     img=base.copy()
     for x,model,col in [(487,'hatch',BRICK),(807,'suv',SILVER)]:
         art.place_car(img,x,213,180,model,col,length=105)
-    art.place_car(img,602,214+43*blend(t,7.4,9.9),180,'sedan',GREEN,length=103,brake=t>9.4)
+    def resident(u):
+        if obstructed:
+            return 602,214+43*blend(u,6.4,9.1)
+        # Pull out nose first, turn down the driveway, and head towards its gate.
+        dt=max(0,u-6.4)
+        dist=35*dt*dt if dt<=1 else 35+70*(dt-1)
+        if dist<72:
+            return 602,214+dist
+        turn=min(pi/2,(dist-72)/66)
+        return (602+66*(1-cos(turn))+max(0,dist-72-66*pi/2),
+                286+66*sin(turn))
+    trail(img,resident,t,(144,227,194))
+    dx,dy=resident(t+.01)[0]-resident(t-.01)[0],resident(t+.01)[1]-resident(t-.01)[1]
+    angle=180 if abs(dx)+abs(dy)<.0001 else 90+degrees(atan2(dy,dx))
+    art.place_car(img,*resident(t),angle,'sedan',GREEN,length=103,brake=obstructed and t>8.5)
     def arrive(u):
-        if u<3.3: return 96+111*u,346
+        if u<3.3 or not obstructed: return 96+111*u,346
         a=min(1,(u-3.3)/2.45)
         return 462.3+271.95*(a-a*a/2),346
-    moving(img,arrive,t,GOLD,'suv',length=130,brake=t>3.5)
+    moving(img,arrive,t,GOLD,'suv',length=130,brake=obstructed and t>3.5)
     return img
 
 
-def label(img,scene,t):
+def comparison(base,scene,t):
+    title,watch,top,bottom,top_notes,bottom_notes=STORIES[scene]
+    img=Image.new('RGB',SIZE,(245,244,236))
     d=ImageDraw.Draw(img)
-    d.rounded_rectangle((25,23,440,74),10,fill=(26,45,43))
-    d.rectangle((41,38,44,59),fill=(247,190,94))
-    d.text((55,34),STORIES[scene][0],font=font(24,True),fill=(250,249,242))
-    d.rounded_rectangle((1003,23,1255,74),10,fill=(26,45,43))
-    d.text((1020,38),'УЧЕБНАЯ СЦЕНА   ·   %02d с' % t,font=font(17,True),fill=(240,239,228))
-    caption=STORIES[scene][1][0 if t<4 else 1 if t<9 else 2]
-    r=d.textbbox((0,0),caption,font=font(22))
-    d.rounded_rectangle((25,644,63+r[2],693),9,fill=(26,45,43))
-    d.text((44,652),caption,font=font(22),fill=(249,246,233))
+    ink=(26,47,42); green=(32,104,82)
+    d.text((28,13),title,font=font(32,True),fill=ink)
+    d.text((1250,25),watch,font=font(24),fill=green,anchor='rt')
+    idx=0 if t<4 else 1 if t<9 else 2
+    for y,is_blocked,tag,detail in [(72,True,top,top_notes),(375,False,bottom,bottom_notes)]:
+        frame=(courtyard_frame if scene=='courtyard' else street_frame)(base,t,is_blocked)
+        crop=(0,122,1200,432) if scene=='courtyard' else (0,207,1200,517)
+        content=frame.crop(crop).resize((960,248),Image.Resampling.LANCZOS)
+        img.paste(content,(28,y+9))
+        panel_x=1009
+        d.line((panel_x,y+18,panel_x+46,y+18),fill=(176,104,54) if is_blocked else green,width=4)
+        d.text((panel_x,y+35),tag,font=font(22,True),fill=ink)
+        d.text((panel_x,y+97),detail[idx],font=font(19),fill=ink)
+        d.text((panel_x,y+165),'%.1f с' % t,font=font(21),fill=green)
+    d.line((28,353,1251,353),fill=(182,191,178),width=1)
+    d.text((28,665),'Две учебные записи с одинаковым началом',font=font(21),fill=ink)
+    d.line((553,682,1250,682),fill=(190,198,185),width=3)
+    d.line((553,682,553+int(697*t/LENGTH),682),fill=green,width=4)
+    return img
 
 
 def render(scene):
-    base=courtyard_base() if scene=='courtyard' else decorate_road(scene)
+    base=courtyard_base() if scene=='courtyard' else decorate_road()
     with av.open(str(OUT/(scene+'.mp4')), 'w',options={'movflags':'+faststart'}) as container:
         stream=container.add_stream('libx264',rate=FPS)
         stream.width,stream.height=SIZE
@@ -178,8 +214,7 @@ def render(scene):
         stream.options={'crf':'19','preset':'veryfast'}
         for i in range(FPS*LENGTH):
             t=i/FPS
-            frame=courtyard_frame(base,t) if scene=='courtyard' else street_frame(base,t,scene)
-            label(frame,scene,t)
+            frame=comparison(base,scene,t)
             for packet in stream.encode(av.VideoFrame.from_ndarray(np.asarray(frame),format='rgb24')):
                 container.mux(packet)
         for packet in stream.encode():

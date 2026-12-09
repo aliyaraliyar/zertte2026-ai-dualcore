@@ -249,11 +249,40 @@ def _parking_background():
     return _grain(img,703)
 
 
-@lru_cache(maxsize=2)
+def _weave_background():
+    img=_asphalt(*SIZE, 721); d=ImageDraw.Draw(img)
+    _floor(d,(-5,-20,1286,214),472,base=(158,157,144),brick=(51,26))
+    _floor(d,(-5,505,1286,734),482,base=(166,162,146),brick=(46,24))
+    for y in (210,508):
+        d.rectangle((0,y-4,1280,y+4),fill=(167,165,149))
+        for x in range(0,1280,48):
+            d.line((x,y-4,x,y+4),fill=(111,113,104))
+    for x0,x1 in [(68,300),(394,685),(798,1080)]:
+        _grass(d,(x0,34,x1,132),x0+5)
+    _roof(img,[(-14,590),(220,590),(220,620),(281,620),(281,735),(-14,735)],54)
+    _roof(img,[(1042,593),(1294,593),(1294,737),(1026,737),(1026,644),(1042,644)],62)
+    _grass(d,(336,571,895,682),578)
+    for x in (312,735,1150): _bench(img,x,138)
+    for x,y,s in [(91,64,59),(249,91,48),(558,52,60),(885,78,54),(1158,61,47),
+                  (353,632,52),(488,599,53),(818,613,62),(967,649,53)]:
+        _canopy(img,x,y,s,x+7)
+    mask=Image.new('L',SIZE); md=ImageDraw.Draw(mask)
+    for x in range(-41,1281,91):
+        md.rectangle((x,358,x+45,362),fill=230)
+    for x in (246,865):
+        for y in (286,429):
+            md.polygon([(x-25,y-4),(x+3,y-4),(x+3,y-12),(x+25,y),
+                        (x+3,y+12),(x+3,y+4),(x-25,y+4)],fill=201)
+    _street_paint(img,mask,614)
+    return _grain(img,547)
+
+
+@lru_cache(maxsize=3)
 def make_background(scene):
     """Return the immutable cached RGB background; call .copy() for each frame."""
     if scene=='queue':return _queue_background()
     if scene=='parking':return _parking_background()
+    if scene=='weave':return _weave_background()
     raise ValueError('Unknown scene: '+str(scene))
 
 # Vehicle geometry uses 100 model units across the paintwork and 218 along it.

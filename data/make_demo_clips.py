@@ -1,4 +1,4 @@
-"""Render JOL's four fixed-camera, synthetic teaching films. Run from any directory."""
+"""Render six fixed-camera synthetic teaching films. Run from any directory."""
 
 import base64
 import json
@@ -15,9 +15,9 @@ from scene_art import make_background, place_car
 
 WIDTH, HEIGHT = 1280, 720
 FPS = 30
-DURATION = {"queue": 16, "parking": 10}
+DURATION = {"queue": 16, "parking": 14, "weave": 16}
 OUTPUT = Path(__file__).resolve().parent
-MODES = ("queue", "parking")
+MODES = ("queue", "parking", "weave")
 AMBER = (224, 151, 45)
 BLUE = (57, 139, 194)
 RED = (194, 69, 71)
@@ -147,6 +147,61 @@ def parking_frame(background, time, straddle):
     signal = "right" if 1.6 < time < 6.0 and int(time * 2.5) % 2 == 0 else None
     place_car(image, x, y, heading, "hatch", TEAL, length=145,
               brake=5.65 < time < 8.05, signal=signal)
+    # A second driver approaches the adjacent bay on the right of the divider.
+    # With a clear bay the grey car completes its turn; otherwise it waits in
+    # the aisle after beginning the turn. Its movement is a visual comparison.
+    radius=150
+    straight=461
+    arc=radius*math.pi/2
+    distance=(straight+120 if straddle else straight+arc+146)*drive_progress(
+        time-3.45,6.9 if straddle else 10.0,1.3,1.65)
+    if distance<straight:
+        nx,ny,nheading=1310-distance,531,-90
+    elif distance<straight+arc:
+        phi=(distance-straight)/radius
+        nx,ny,nheading=849-radius*math.sin(phi),531-radius*(1-math.cos(phi)),math.degrees(phi)-90
+    else:
+        nx,ny,nheading=699,381-(distance-straight-arc),0
+    place_car(image,nx,ny,nheading,"sedan",(144,150,148),length=133,
+              brake=(time>9.3 if straddle else time>12.4))
+    return image
+
+
+def speed_change_distance(time, initial, final, start, duration):
+    """Travel distance for a smooth velocity change, continuous at both ends."""
+    dt = max(0, time-start)
+    u = bounded(dt/duration)
+    integrated = duration*(u**3 - .5*u**4) + max(0,dt-duration)
+    return initial*time+(final-initial)*integrated
+
+
+def weave_frame(background, time, cuts_in):
+    image = background.copy()
+    # Both lanes travel to the right. The blue car supplies an independently
+    # moving reference with a speed change only in the interference case.
+    blue_x = 275 + speed_change_distance(time,44,11 if cuts_in else 44,10.1,1.25)
+    place_car(image,blue_x,430,90,"suv",BLUE,length=102,brake=cuts_in and 10.25<time<12.7)
+    place_car(image,651+40*time,430,90,"hatch",RED,length=99)
+    place_car(image,521+55*time,286,90,"sedan",VIOLET,length=101)
+    place_car(image,-135+46*time,286,90,"hatch",TEAL,length=98)
+    def pose(t):
+        if cuts_in:
+            y=(430-144*smooth_step((t-2.0)/3.25)+144*smooth_step((t-8.8)/3.3)
+               -144*smooth_step((t-12.7)/3.05))
+            x=100+speed_change_distance(t,72,47,11.5,1.45)
+        else:
+            # A single lane change into a gap; neighbours keep their pace.
+            y=430-144*smooth_step((t-4.25)/3.9)
+            x=100+55*t
+        return x,y
+    x,y=pose(time)
+    xa,ya=pose(time-.01); xb,yb=pose(time+.01)
+    heading=90+math.degrees(math.atan2(yb-ya,xb-xa))
+    signal=None
+    if int(time*2.5)%2==0:
+        if (cuts_in and (1.4<time<5.25 or 12.3<time<15.75)) or (not cuts_in and 3.6<time<8.15): signal="left"
+        if cuts_in and 8.2<time<12.1: signal="right"
+    place_car(image,x,y,heading,"sedan",AMBER,length=99,signal=signal)
     return image
 
 
@@ -161,7 +216,7 @@ def background_for(mode):
 def generate(mode, positive, background, folder):
     name = f"{mode}-{'positive' if positive else 'negative'}.mp4"
     target = folder / name
-    make_frame = queue_frame if mode == "queue" else parking_frame
+    make_frame = {"queue":queue_frame,"parking":parking_frame,"weave":weave_frame}[mode]
     with av.open(str(target), mode="w", options={"movflags": "+faststart"}) as container:
         stream = container.add_stream("libx264", rate=FPS)
         stream.width, stream.height, stream.pix_fmt = WIDTH, HEIGHT, "yuv420p"
@@ -185,7 +240,8 @@ def preview_card(directory, mode, seconds):
         stream = container.streams.video[0]
         container.seek(int(seconds / stream.time_base), stream=stream)
         frame = next(frame for frame in container.decode(stream) if float(frame.time) >= seconds)
-        crop = (224, 62, 1056, 530) if mode == "queue" else (224, 55, 1056, 523)
+        crop = {"queue":(224,62,1056,530),"parking":(224,55,1056,523),
+                "weave":(270,108,1230,648)}[mode]
         image = frame.to_image().crop(crop).resize((560, 315), Image.Resampling.LANCZOS)
         image.save(output, quality=92, optimize=True)
     return output
@@ -213,7 +269,7 @@ if __name__ == "__main__":
                 path = generate(mode, positive, background, folder)
                 print(path.name, path.stat().st_size, flush=True)
                 paths.append(path)
-            paths.append(preview_card(folder, mode, 8.9 if mode == "queue" else 9.0))
+            paths.append(preview_card(folder, mode, {"queue":8.9,"parking":11.8,"weave":10.5}[mode]))
         bundle_clips(folder)
         for path in [*paths, folder / "offline-clips.js"]:
             path.replace(OUTPUT / path.name)

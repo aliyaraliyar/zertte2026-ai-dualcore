@@ -292,6 +292,18 @@ dialog .primary { margin-top: 6px; background: var(--primary); color: white; } d
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .case-shortcut { margin-inline-start: 8px; color: var(--primary); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.inspector .profile { border-top: 3px solid var(--primary); }
+.inspector .driver-id { margin: 8px 0 12px; color: var(--muted); font-size: 13px; }
+.inspector .score-line strong { font-size: clamp(46px,5vw,66px); }
+.inspector .work-steps { border-top: 1px solid var(--line); }
+.inspector .review { border-top: 0; }
+.extra-parking { width: min(100%,560px); }
+.practice > summary { font: 600 18px var(--sans); color: var(--primary); }
+.practice .quiz { max-width: 720px; padding-block: 14px; }
+.decisions #reject { color: var(--primary); border-color: var(--primary); background: #f1f5ee; }
+@media (max-width:760px) {
+  .workspace .inspector { display: block; }
+}
 .case-intro { color: var(--muted); max-width: 75ch; }
 .case-options { display: flex; flex-wrap: wrap; gap: 5px; margin: 16px 0 12px; }
 .case-options button,.case-vote button { padding: 7px 11px; background: var(--panel); border: 1px solid var(--border); border-radius: 3px; font-size: 14px; }

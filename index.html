@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f6f0">
-<title>JOL — Дисциплина водителей</title><link rel="stylesheet" href="src/style.css"><link rel="stylesheet" href="src/trace.css"><link rel="stylesheet" href="src/quiz.css">
-<script defer src="models/weights.js"></script><script defer src="src/engine.js"></script><script defer src="data/evaluation.js"></script><script defer src="src/questions.js"></script><script defer src="src/quiz.js"></script><script defer src="src/trace.js"></script><script defer src="src/upload.js"></script><script defer src="src/app.js"></script>
+<title>dualcore — Дисциплина водителей</title><link rel="stylesheet" href="src/style.css"><link rel="stylesheet" href="src/trace.css"><link rel="stylesheet" href="src/quiz.css">
+<script defer src="models/weights.js"></script><script defer src="src/engine.js"></script><script defer src="data/evaluation.js"></script><script defer src="src/questions.js"></script><script defer src="src/quiz.js"></script><script defer src="src/trace.js"></script><script defer src="src/upload.js"></script><script defer src="src/ledger.js"></script><script defer src="src/app.js"></script>
 <link rel="stylesheet" href="src/upload.css">
 
 <link rel="stylesheet" href="src/vehicles.css"><script defer src="src/vehicles.js"></script>
@@ -11,17 +11,17 @@
 <body>
 <a class="skip-link" href="#workbench">Перейти к разбору</a>
 <header class="masthead"><div class="wrap bar">
-<a href="#workbench" class="brand" aria-label="JOL — Дисциплина водителей"><span class="mark" aria-hidden="true"><i></i><i></i></span><b>JOL</b><span class="brand-name">Дисциплина<br>водителей</span></a>
-<nav aria-label="Разделы проекта"><a href="#workbench">Разбор записи</a><a href="#casebook">Ситуации</a><a href="#self-check">Вопросы</a><a href="#validation">Результаты</a></nav>
+<a href="#workbench" class="brand" aria-label="dualcore — Дисциплина водителей"><span class="mark" aria-hidden="true"><i></i><i></i></span><b>dualcore</b><span class="brand-name">Дисциплина<br>водителей</span></a>
+<nav aria-label="Разделы проекта"><a href="#workbench">Разбор записи</a><a href="#library">Другие ситуации</a><a href="#validation">Результаты</a></nav>
 <button type="button" id="about-open" class="about-button">О проекте <span aria-hidden="true">↗</span></button>
 </div></header>
 <main class="wrap" id="workbench">
-<section class="intro" aria-labelledby="video-heading"><div><p class="eyebrow">Алматы <span aria-hidden="true">/</span> Культура вождения</p><h1 id="video-heading">Без очереди на поворот</h1></div>
-<p class="intro-note" id="scene-intro">Пока машины ждут левую стрелку, одна объезжает очередь справа. Проследите, где она возвращается в ряд.</p></section>
-<div class="clip-controls"><div class="tabs" role="group" aria-label="Сценарий"><button class="tab" id="queue-tab" aria-pressed="true">Очередь на поворот</button><button class="tab" id="parking-tab" aria-pressed="false">Парковка</button><a href="#casebook" class="case-shortcut">Ещё три ситуации ↓</a></div>
+<section class="intro" aria-labelledby="video-heading"><div><p class="eyebrow">Алматы <span aria-hidden="true">/</span> Культура вождения</p><h1 id="video-heading">Шашки в потоке</h1></div>
+<p class="intro-note" id="scene-intro">Жёлтая машина возвращается перед синей. Посмотрите, как меняется движение соседней машины.</p></section>
+<div class="clip-controls"><div class="tabs" role="group" aria-label="Сценарий"><button class="tab" id="weave-tab" aria-pressed="true">Шашки в потоке</button><button class="tab" id="queue-tab" aria-pressed="false">Очередь на поворот</button><button class="tab" id="parking-tab" aria-pressed="false" hidden>Парковка на два места</button></div>
 <div class="source-select"><label for="sample" class="sr-only">Источник видео</label><select id="sample"><option value="positive">Основная запись</option><option value="negative">Контрольная запись</option></select><label for="upload" class="upload"><span aria-hidden="true">↑</span> Своё видео</label><input class="file-native" type="file" id="upload" accept="video/*"></div></div>
 <div class="workspace"><div class="film-column"><section class="viewer" aria-labelledby="video-heading">
-<div class="film-toolbar"><div class="status-group"><span class="live-status" id="video-status">Загрузка</span><span class="video-spec"><span id="file-duration">—</span> · <span id="file-size">—</span></span></div><button id="analyze" class="primary" disabled><span>Запустить анализ</span><i aria-hidden="true">→</i></button></div><div id="projector" class="projector"><div class="video-frame" id="frame"><video id="video" preload="auto" playsinline muted aria-label="Запись дорожного эпизода"></video><canvas id="overlay" aria-hidden="true"></canvas>
+<div class="film-toolbar"><div class="status-group"><span class="live-status" id="video-status">Загрузка</span><span class="video-spec"><span id="file-duration">—</span> · <span id="file-size">—</span></span></div><button id="analyze" class="primary" disabled><span>Разобрать запись</span><i aria-hidden="true">→</i></button></div><div id="projector" class="projector"><div class="video-frame" id="frame"><video id="video" preload="auto" playsinline muted aria-label="Запись дорожного эпизода"></video><canvas id="overlay" aria-hidden="true"></canvas>
 <div id="upload-line-layer" hidden aria-hidden="true"><span id="upload-guide"></span></div><span class="video-source" id="video-source">Синтетическая запись</span><div id="video-error" class="video-error" role="alert" hidden></div></div>
 <div class="transport"><button id="play" class="play" type="button" aria-label="Воспроизвести" disabled>▶</button><output id="clock">0:00 / 0:00</output>
 <input type="range" id="timeline" min="0" max="1" step=".02" value="0" aria-label="Время в записи" disabled>
@@ -39,31 +39,25 @@
 </div>
 <progress id="progress" max="1" value="0" aria-label="Ход анализа" hidden></progress><p id="analysis-status" class="help live-summary" role="status" aria-live="polite">Демонстрационные записи синтетические.</p>
 </section><section class="panel sequence" id="sequence" aria-labelledby="seq-title"><div class="panel-heading"><div><span class="overline">Измерения по кадрам</span><h2 id="seq-title">Ход манёвра</h2></div><span id="evidence-tag" class="quiet">Ожидает анализа</span></div><div class="sequence-body"><div id="phases"></div><div id="measurements"></div><div id="comparison" hidden><button id="compare" type="button" class="compare-button">Сопоставить с контролем →</button><span id="comparison-result"></span></div></div></section>
-</div><aside class="inspector" aria-label="Рабочий журнал"><a class="work-steps" href="#review-heading">К решению по эпизоду <span aria-hidden="true">↓</span></a><section id="self-check" class="quiz-shell" aria-label="Самопроверка"><h2 class="worksheet-title">Самопроверка</h2><div class="panel quiz">
-<div class="quiz-scoreline"><div><span class="overline">Рейтинг участника</span><strong id="quiz-score">0 / 100</strong></div><span id="quiz-counter">Отвечено 0 из 20</span></div><progress id="quiz-meter" max="20" value="0" aria-label="Пройдено вопросов"></progress>
-<p class="quiz-rules">Верный ответ с первой попытки даёт 5 баллов. Пройдите по 10 вопросов в каждом сценарии. Четыре задания используют результаты анализа видео.</p>
-<span class="overline quiz-progress" id="quiz-progress"></span><h3 id="quiz-title"></h3><div id="quiz-answers"></div><p id="quiz-feedback" aria-live="polite"></p><p id="quiz-first" hidden></p>
-<button type="button" id="quiz-review" class="quiz-review" hidden></button><div class="quiz-nav"><button type="button" id="quiz-prev">← Назад</button><button type="button" id="quiz-next">Дальше →</button></div>
-<details class="quiz-summary"><summary id="quiz-summary-title">Мой результат</summary><p id="quiz-summary-text"></p><ul id="quiz-summary-list"></ul><p id="quiz-save-note"></p><button type="button" class="quiz-reset" id="quiz-reset">Начать заново</button><div id="quiz-reset-confirm" hidden><p>Стереть первые ответы и начать с нуля?</p><button type="button" id="quiz-cancel">Отмена</button><button type="button" id="quiz-clear">Сбросить ответы</button></div></details></div></section><section class="panel review" aria-labelledby="review-heading"><div class="panel-heading"><h2 id="review-heading">Проверка эпизодов</h2><span id="event-count" class="count">0</span></div>
+</div><aside class="inspector" aria-label="Рейтинг и эпизод"><section class="panel profile" aria-labelledby="profile-heading"><div class="panel-heading"><h2 id="profile-heading">Рейтинг водителя</h2><span class="profile-indicator" aria-hidden="true">◈</span></div>
+<p id="profile-source" class="driver-id">Вымышленный водитель · Жёлтая машина</p><div class="score-line" aria-live="polite"><strong id="rating">100</strong><span>/ 100</span><b id="rating-label">Стартовый рейтинг</b></div><div class="score-scale"><span id="rating-meter"></span></div>
+<p id="profile-note">С каждого обнаруженного эпизода автоматически снимаются 10 баллов.</p><details id="history"><summary>История эпизодов <span id="history-count">0</span></summary><ul id="history-list"></ul><button id="reset" class="text-button">Сбросить этот профиль</button></details></section>
+<a class="work-steps" href="#review-heading">К разбору эпизода ↓</a><section class="panel review" aria-labelledby="review-heading"><div class="panel-heading"><h2 id="review-heading">Разбор эпизода</h2><span id="event-count" class="count">0</span></div>
 <div id="review-empty" class="empty"><span class="frame-icon" aria-hidden="true"><i></i></span><strong>Эпизодов пока нет</strong><p>Запустите анализ, чтобы проверить движение автомобилей в этой записи.</p></div>
-<div id="results" hidden><div id="event-list"></div><div id="event-detail"><p id="event-why"></p><p id="decision-note" class="help"></p><div class="decisions"><button id="confirm">Подтвердить</button><button id="reject">Отклонить</button></div></div></div></section>
-<section class="panel profile" aria-labelledby="profile-heading"><div class="panel-heading"><h2 id="profile-heading">Учебный профиль водителя</h2><span class="profile-indicator" aria-hidden="true">◈</span></div>
-<div class="score-line"><strong id="rating">100</strong><span>/ 100</span><b id="rating-label">Стартовый рейтинг</b></div><div class="score-scale"><span id="rating-meter"></span></div>
-<p id="profile-note">Решения сохраняются в этом браузере.</p><details id="history"><summary>История решений <span id="history-count">0</span></summary><ul id="history-list"></ul><button id="reset" class="text-button">Сбросить учебные решения</button></details></section>
-</aside></div><section id="library" class="section-block"><div class="section-title"><h2>Учебные записи</h2></div><div class="scenario-cards">
-<button class="scene-card" data-scene="queue"><img src="data/queue-preview.jpg" alt="Две попутные полосы перед перекрёстком"><span class="card-body"><b>Очередь на поворот</b><small>Порядок машин до и после объезда</small></span><span class="card-arrow" aria-hidden="true">↗</span></button>
-<button class="scene-card" data-scene="parking"><img src="data/parking-preview.jpg" alt="Вид сверху на парковочные места"><span class="card-body"><b>Парковка</b><small>Конечное положение и разметка</small></span><span class="card-arrow" aria-hidden="true">↗</span></button></div>
+<div id="results" hidden><div id="event-list"></div><div id="event-detail"><p id="event-why"></p><p id="decision-note" class="help"></p><div class="decisions"><button id="confirm">Восстановить списание</button><button id="reject">Отменить списание</button></div></div></div></section>
+</aside></div><section id="library" class="section-block" aria-labelledby="extras-title"><div class="section-title"><h2 id="extras-title">Дополнительные ситуации</h2></div>
+<button class="scene-card extra-parking" data-scene="parking"><img src="data/parking-preview.jpg" alt="Два соседних парковочных места"><span class="card-body"><b>Парковка на два места</b><small>Разбор моделью · отдельный учебный профиль</small></span><span class="card-arrow" aria-hidden="true">↗</span></button>
 </section>
 <section id="casebook" class="section-block" aria-labelledby="casebook-title">
-  <div class="section-title"><h2 id="casebook-title">Другие ситуации в Алматы</h2></div>
-  <p class="case-intro">Три постановочные записи для ручного разбора. Посмотрите, как манёвр одной машины меняет путь остальных.</p>
+  <div class="section-title"><h2 id="casebook-title">Ручной разбор</h2></div>
+  <p class="case-intro">Две учебные записи о помехах на дороге и во дворе. Здесь вы сами отмечаете, какие последствия видны в кадре.</p>
   <div class="case-options" role="group" aria-label="Выбор записи для ручного разбора">
-    <button type="button" data-case="weave" aria-pressed="true">Перестроения в потоке</button>
-    <button type="button" data-case="hazards" aria-pressed="false">Остановка с аварийкой</button>
+
+    <button type="button" data-case="hazards" aria-pressed="true">Остановка с аварийкой</button>
     <button type="button" data-case="courtyard" aria-pressed="false">Перекрытый выезд из двора</button>
   </div>
   <div class="case-layout">
-    <div class="case-player"><video id="case-video" controls playsinline preload="none" aria-label="Перестроения в потоке"></video>
+    <div class="case-player"><video id="case-video" controls playsinline preload="none" aria-label="Остановка с аварийкой"></video>
       <p id="case-error" role="status" hidden>Не удалось открыть ролик. Проверьте, что папка data лежит рядом с index.html.</p></div>
     <div class="case-desk">
       <h3 id="case-question"></h3><p id="case-context"></p>
@@ -103,8 +97,11 @@
     <article><h3>Выбрать места для пилота</h3><p>Обсудить с акиматом, жителями и дорожной полицией записи перекрёстков и дворов, доступ к ним и необходимость дополнительных камер. Два проверяющих независимо разметят согласованные обезличенные записи.</p></article>
     <article><h3>Проверить пользу</h3><p>Сравнить время ручного просмотра и просмотра с подсказками, число пропусков и ложных сигналов. Для оценки заторов отдельно замерить длину очереди и время ожидания до и после пилота.</p></article>
   </div>
-  <details class="pilot-discussion"><summary>Как обсуждать повторные случаи?</summary><p>Команда предлагает вынести на обсуждение недельное ограничение поездок при систематических подтверждённых случаях. Для этого потребовались бы правовая оценка, мнение жителей и порядок пересмотра решений. Сегодня учебный профиль только показывает историю решений в этом браузере.</p></details>
+
 </section>
-<footer><div class="footer-word">JOL <span>/</span> Алматы</div><span>Команда dualcore · Zertte Championship 2026</span><a href="#workbench">К разбору ↑</a></footer></main><dialog id="about"><span class="eyebrow">JOL / Алматы</span><h2>Как это работает</h2><p>Команда dualcore исследует, как в Алматы объезд очереди, стоянка и частые перестроения мешают другим участникам движения.</p><p>В двух сценариях программа связывает цветные кузова в траектории и передаёт признаки обученной модели. Проверяющий изучает найденные эпизоды. Ещё три ролика можно разобрать вручную.</p><p>В своём видео можно отдельно отметить транспорт на одном кадре с помощью COCO-SSD. Файлы обрабатываются на устройстве. Точность на городских видеозаписях предстоит измерить.</p><p>Каждое подтверждение в учебном профиле снимает 10 баллов, отклонение возвращает их. В самопроверке первый верный ответ приносит участнику 5 баллов. Оба счёта учебные.</p><button class="primary" id="about-close">Закрыть</button></dialog>
+<details class="section-block practice" id="self-check"><summary>Вопросы по текущей записи</summary>
+<div class="panel quiz"><span class="overline quiz-progress" id="quiz-progress"></span><h3 id="quiz-title"></h3><div id="quiz-answers"></div><p id="quiz-feedback" aria-live="polite"></p>
+<button type="button" id="quiz-review" class="quiz-review" hidden></button><div class="quiz-nav"><button type="button" id="quiz-prev">← Назад</button><button type="button" id="quiz-next">Дальше →</button></div></div></details>
+<footer><div class="footer-word">dualcore <span>/</span> Алматы</div><span>Команда dualcore · Zertte Championship 2026</span><a href="#workbench">К разбору ↑</a></footer></main><dialog id="about"><span class="eyebrow">dualcore / Алматы</span><h2>Как это работает</h2><p>Команда dualcore исследует, как манёвры одних водителей мешают другим в Алматы. В двух дорожных сценариях программа связывает наблюдения по кадрам, оценивает манёвр и измеряет реакцию соседней машины.</p><p>По обнаруженному эпизоду модель автоматически снимает 10 баллов с вымышленного водителя. Ошибку можно отменить после просмотра кадров. Журнал хранится в этом браузере. Демо, парковка и личные записи имеют отдельные профили.</p><p>Файлы обрабатываются на устройстве. В своей записи можно отдельно выделить транспорт на одном кадре с помощью COCO-SSD. Точность на городском видео ещё предстоит измерить.</p><button class="primary" id="about-close">Закрыть</button></dialog>
 <script src="src/casebook.js"></script>
 </body></html>

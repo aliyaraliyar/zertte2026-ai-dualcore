@@ -31,10 +31,12 @@
   const format = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 1});
   let points = [];
   let queue = true;
+  let weave = false;
   let lastTime = 0;
   let range = 1;
 
   function measure(box, divider) {
+    if (weave) return (divider-box.y-box.h/2)*100;
     if (queue) return (box.x + box.w / 2 - divider) * 100;
     const widthAcross = Math.max(0, Math.min(divider - box.x, box.x + box.w - divider));
     return box.w > 0 ? 100 * widthAcross / box.w : null;
@@ -42,6 +44,7 @@
 
   function describe(value) {
     if (value === null) return "машина не видна";
+    if (weave) return format.format(Math.abs(value))+"% "+(value>=0?"выше":"ниже")+" линии";
     if (!queue) return format.format(value) + "% ширины за линией";
     if (Math.abs(value) < 0.05) return "центр на линии";
     return format.format(Math.abs(value)) + "% " + (value > 0 ? "вправо" : "влево");
@@ -60,7 +63,7 @@
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const left = 45, right = w - 11, top = 13, bottom = h - 23;
-    const min = queue ? -range : 0;
+    const min = queue || weave ? -range : 0;
     const x = t => left + t / Math.max(0.2, lastTime) * (right - left);
     const y = v => bottom - (v - min) / (range - min) * (bottom - top);
 
@@ -72,7 +75,7 @@
     }
     ctx.font = "11px Segoe UI, sans-serif";
     ctx.textBaseline = "middle";
-    const ticks = queue ? [range, 0, -range] : [range, range / 2, 0];
+    const ticks = queue || weave ? [range, 0, -range] : [range, range / 2, 0];
     for (const tick of ticks) {
       ctx.beginPath();
       ctx.moveTo(left, y(tick));
@@ -83,7 +86,7 @@
       ctx.stroke();
       ctx.fillStyle = "#afbecf";
       ctx.textAlign = "right";
-      ctx.fillText((tick > 0 && queue ? "+" : "") + format.format(tick) + "%", left - 6, y(tick));
+      ctx.fillText((tick > 0 && (queue || weave) ? "+" : "") + format.format(tick) + "%", left - 6, y(tick));
     }
     ctx.setLineDash([]);
     ctx.textAlign = "left";
@@ -126,6 +129,8 @@
 
   function set({mode, event, frames, divider}) {
     queue = mode === "queue";
+    weave = mode === "weave";
+    if (weave) divider=.5;
     points = [];
     if (event) {
       for (const frame of frames) {
@@ -137,9 +142,9 @@
     if (!points.length) { details.open = false; return; }
     lastTime = points[points.length - 1].time;
     slider.max = lastTime;
-    range = queue ? Math.max(5, Math.ceil(Math.max(...points.map(p => Math.abs(p.value || 0))) / 5) * 5) : 50;
-    title.textContent = queue ? "Положение центра машины относительно разметки" : "Доля ширины машины за разделительной линией";
-    help.textContent = queue
+    range = queue || weave ? Math.max(5, Math.ceil(Math.max(...points.map(p => Math.abs(p.value || 0))) / 5) * 5) : 50;
+    title.textContent = queue || weave ? "Положение центра машины относительно разметки" : "Доля ширины машины за разделительной линией";
+    help.textContent = weave ? "Ноль — прерывистая линия между попутными рядами. Знак меняется при перестроении. Шкала показывает проценты высоты кадра." : queue
       ? "Ноль — прерывистая линия. Выше нуля центр машины находится справа, в соседней попутной полосе. Ниже — слева, в очереди на поворот. Шкала показывает проценты ширины кадра."
       : "Ноль означает, что рамка машины целиком по одну сторону линии. Значение 50% означает, что линия делит рамку пополам.";
     redraw();

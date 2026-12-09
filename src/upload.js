@@ -66,14 +66,17 @@
     custom = !!isCustom;
     setEditing(false);
     toggle.disabled = true;
+    toggle.hidden = mode === "weave";
     resetQuality();
-    const note = mode === "queue"
+    const note = mode === "weave"
+      ? "Две попутные полосы слева направо. Горизонтальная граница между ними должна проходить посередине кадра. Нужны оба перестроения и непрерывный трек машины сзади."
+      : mode === "queue"
       ? "Нужны две попутные полосы с вертикальной границей. Очередь на левый поворот находится слева и движется вверх. Для проверки в кадре должны быть видны выезд вправо, опережение и возврат в очередь."
       : "Нужен вид на два соседних парковочных места с вертикальной линией между ними.";
     byId("upload-constraints").textContent = "Первые 30 секунд · Неподвижная камера сверху, цветные кузова на нейтральном покрытии. " + note;
   }
   function sync(enabled) {
-    toggle.disabled = !custom || !enabled || !video.videoWidth;
+    toggle.disabled = toggle.hidden || !custom || !enabled || !video.videoWidth;
     if (toggle.disabled && editing) setEditing(false);
   }
 
@@ -89,7 +92,7 @@
         if (run >= 5) stable.add(box.id);
       }
     });
-    const required = mode === "queue" ? 2 : 1;
+    const required = mode === "parking" ? 1 : 2;
     let covered = 0, usable = 0;
     for (const frame of frames) {
       const seen = frame.boxes.filter(b => stable.has(b.id)).length;
@@ -97,12 +100,12 @@
       if (seen >= required) usable++;
     }
     const enough = duration >= 2 && usable >= 5 && covered >= Math.ceil(frames.length / 4);
-    const explanation = mode === "queue"
+    const explanation = mode !== "parking"
       ? "Для сравнения движения нужны хотя бы два одновременно наблюдаемых трека."
       : "Для оценки парковки нужен устойчивый трек относительно границы мест.";
     const note = enough
       ? "Устойчивый трек виден минимум на 5 кадрах подряд. Эти числа характеризуют наблюдения модели. Ракурс и разметку проверяет человек."
-      : explanation + " Проверьте видимость цветных кузовов, вертикальную разметку и длительность фрагмента.";
+      : explanation + " Проверьте видимость цветных кузовов, положение разметки и длительность фрагмента.";
     const title = enough ? "Наблюдения для разбора" : "Недостаточно наблюдений";
     const panel = byId("upload-observations");
     panel.hidden = false;

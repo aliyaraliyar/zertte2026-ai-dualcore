@@ -1,4 +1,4 @@
-"""Check all four compressed MP4 fixtures with the same JS inference used by the UI.
+"""Check the six compressed MP4 fixtures with the same JS inference used by the UI.
 
 Requires Python 3.10+, av, numpy, and Node.js 18+ on PATH.
 """
@@ -19,13 +19,15 @@ const size=w*h*4;
 let result;
 const appearances = new Map();
 let frameCount = 0;
+let sawSingleLaneChange = false;
 for(let k=0;k*size<pixels.length;k++){
   const data=pixels.subarray(k*size,(k+1)*size);
   result=engine.push({data,width:Number(w),height:Number(h)},k/fps);
+  if(mode==='weave') sawSingleLaneChange ||= result.observations.some(o=>o.features[0]===.5);
   for(const box of result.boxes) appearances.set(box.id,(appearances.get(box.id)||0)+1);
   frameCount++;
 }
-console.log(JSON.stringify({events:result.events,frameCount,appearances:Object.fromEntries(appearances)}));
+console.log(JSON.stringify({events:result.events,frameCount,sawSingleLaneChange,appearances:Object.fromEntries(appearances)}));
 """
 
 
@@ -49,18 +51,20 @@ def check(path,desaturate=False):
     )
     run = json.loads(completed.stdout)
     events = run["events"]
-    return {"file":path.name,"expected":label=="positive","detected":bool(events),
+    result={"file":path.name,"expected":label=="positive","detected":bool(events),
             "candidateTimes":[round(s["time"],2) for s in events],
             "evidence":[s["evidence"] for s in events],
             "framesAnalyzed":run["frameCount"],
             "framesWithCandidateTrack":[run["appearances"][str(s["trackId"])] for s in events]}
+    if mode=="weave":
+        result["observedLaneChange"]=run["sawSingleLaneChange"]
+    return result
 
 
 if __name__ == "__main__":
-    paths=sorted((ROOT/"data").glob("*-*.mp4"))
+    paths=[ROOT/"data"/f"{mode}-{label}.mp4" for mode in ("parking","queue","weave") for label in ("negative","positive")]
     results=[check(path) for path in paths]
     stress=[check(path,True) for path in paths if "positive" in path.stem]
-    assert len(results)==4, "Expected exactly four named fixtures"
     report={"fixtureResults":results,"monochromeStress":stress}
     if any(len(row["candidateTimes"]) != int(row["expected"]) for row in results):
         raise SystemExit("A normal fixture failed")
@@ -70,13 +74,24 @@ if __name__ == "__main__":
         if row["file"]=="queue-positive.mp4":
             proof=row["evidence"][0]
             phases=proof["phases"]
-            assert [p["key"] for p in phases]==["home","enter","pass","return"]
+            assert [p["key"] for p in phases]==["home","enter","pass","return","reaction"]
             assert all(a["t"]<=b["t"] for a,b in zip(phases,phases[1:]))
             assert proof["adjacentSeconds"]>0 and proof["passedVehicles"]==2
             assert proof["followingGap"]["gapFractionOfFrame"]>0
-            assert proof["followingGap"]["time"]>phases[-1]["t"]
+            assert proof["followingGap"]["time"]>phases[3]["t"]
             centres=[p["box"]["x"]+p["box"]["w"]/2 for p in phases]
             assert centres[0]<.5 and centres[1]>.5 and centres[2]>.5 and centres[3]<.5
+        if row["file"]=="weave-positive.mp4":
+            proof=row["evidence"][0]
+            assert [p["key"] for p in proof["phases"]]==["home","change","return","reaction","third"]
+            assert proof["laneChanges"]==3
+            assert proof["phases"][-1]["t"]>row["candidateTimes"][0]
+        if row["file"].startswith("weave"):
+            assert row["observedLaneChange"], "Control must contain a visible, ordinary lane change"
+        if row["expected"] and not row["file"].startswith("parking"):
+            neighbor=row["evidence"][0]["neighborReaction"]
+            assert neighbor["beforeSpeed"]-neighbor["afterSpeed"]>=.010
+            assert neighbor["afterSpeed"]<=neighbor["beforeSpeed"]*.65
         if row["file"]=="parking-positive.mp4":
             proof=row["evidence"][0]
             assert proof["stationarySeconds"]>0 and proof["lineOverlapFraction"]>0

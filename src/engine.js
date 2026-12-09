@@ -90,6 +90,77 @@
 
   const plainBox = ({x,y,w,h}) => ({x,y,w,h});
   function mark(key,t,label,box) { return {key,t,label,box:plainBox(box)}; }
+  function forwardSpeed(track, axis, from, to) {
+    const points=track.history.filter(p=>p.t>=from-.015 && p.t<=to+.015);
+    if (points.length<3 || points.at(-1).t-points[0].t<.55) return null;
+    // Slope across several samples reduces single-frame box jitter.
+    const meanT=points.reduce((v,p)=>v+p.t,0)/points.length;
+    const meanP=points.reduce((v,p)=>v+p[axis],0)/points.length;
+    let cross=0,variance=0;
+    for (const p of points) {
+      cross+=(p.t-meanT)*(p[axis]-meanP);
+      variance+=(p.t-meanT)**2;
+    }
+    return Math.max(0,(axis==="x"?1:-1)*cross/variance);
+  }
+
+  function watchFollower(state, subject, follower, time, axis) {
+    if (!follower) return;
+    const b=subject.box, n=follower.box;
+    const gap=axis==="x" ? b.x-(n.x+n.w) : n.y-(b.y+b.h);
+    const length=axis==="x" ? b.w : b.h;
+    if (gap>length*1.1 || gap < -length*.65) return;
+    const before=forwardSpeed(follower,axis,time-2.0,time-.4);
+    if (before===null || before<.009) return;
+    state.watch={id:follower.id,axis,time,before,gap:Math.max(0,gap),length};
+  }
+
+  function checkFollower(state, subject, visible, time, label) {
+    const watch=state.watch;
+    if (!watch || state.reaction || time-watch.time<.79 || time-watch.time>3.05) return;
+    const following=visible.find(t=>t.id===watch.id);
+    if (!following) return;
+    const aligned=watch.axis==="x" ? Math.abs(following.box.cy-subject.box.cy)<.11 :
+      Math.abs(following.box.cx-subject.box.cx)<.10;
+    const after=forwardSpeed(following,watch.axis,time-1.05,time);
+    if (!aligned || after===null || after>watch.before*.65 || watch.before-after<.010) {
+      watch.slowSince=null;
+      return;
+    }
+    watch.slowSince??=time;
+    if (time-watch.slowSince<.39) return;
+    state.reaction=mark("reaction",time,label,following.box);
+    state.neighborReaction={trackId:following.id,time,beforeSpeed:watch.before,afterSpeed:after,
+      gapFractionOfFrame:watch.gap,axis:watch.axis,box:plainBox(following.box)};
+  }
+
+  function weaveEvidence(track,visible,divider,time) {
+    const b=track.box,s=track.weave;
+    const side=b.cy>divider+.018 ? 1 : b.cy<divider-.018 ? -1 : 0;
+    if (!s.home && side) {
+      s.initial=side; s.side=side;
+      s.home=mark("home",time,"Движение в исходной полосе",b);
+    }
+    if (!s.home) return;
+    if (side && side!==s.side) {
+      s.side=side; s.changes++;
+      if (!s.change) s.change=mark("change",time,"Первое перестроение",b);
+      else if (!s.returned && side===s.initial) {
+        s.returned=mark("return",time,"Возврат перед соседней машиной",b);
+        const behind=visible.filter(t=>t.id!==track.id && t.box.cx<b.cx &&
+          side*(t.box.cy-divider)>.018).sort((a,c)=>c.box.cx-a.box.cx)[0];
+        watchFollower(s,track,behind,time,"x");
+      }
+      else if (s.reaction && !s.later) s.later=mark("third",time,"Ещё одно перестроение",b);
+    }
+    if (s.returned) checkFollower(s,track,visible,time,"Машина сзади замедляется");
+  }
+
+  function reactionFeatures(state) {
+    const watch=state.watch, response=state.neighborReaction;
+    return [watch ? clamp(1-watch.gap/(1.1*watch.length),0,1) : 0,
+      response ? clamp(1-response.afterSpeed/response.beforeSpeed,0,1) : 0];
+  }
   function maneuverEvidence(track, visible, divider, time) {
     const b=track.box;
     const state=track.maneuver;
@@ -102,6 +173,7 @@
     }
     if (!state.home) return;
     if (state.returned) {
+      checkFollower(state,track,visible,time,"Машина в очереди замедляется");
       // A rotated box may overlap the next car longitudinally while the
       // vehicle is still straddling both lanes. Measure after it is inside.
       if (state.followingId && !state.followingGap && b.x+b.w<divider-deadband) {
@@ -142,12 +214,19 @@
         .sort((a,c)=>a.box.cy-c.box.cy)[0];
       state.aheadAtReturn=!!following;
       state.followingId=following?.id;
+      watchFollower(state,track,following,time,"y");
       state.returned=mark("return",time,"Возвращение в очередь впереди",b);
     }
   }
 
   function features(mode, track, visible, cfg, time) {
     const b=track.box, age=time-track.born;
+    if (mode==="weave") {
+      weaveEvidence(track,visible,cfg.dividerY,time);
+      const s=track.weave;
+      return [Math.min(s.changes,2)/2,s.returned?1:0,
+        clamp((b.cx-track.first.cx)/.24,0,1),...reactionFeatures(s)];
+    }
     if (mode === "parking") {
       const history=track.history.filter(point => point.t >= time-1.21);
       const oldest=history[0] || {t:time,x:b.cx,y:b.cy};
@@ -175,15 +254,20 @@
     maneuverEvidence(track,visible,cfg.dividerX,time);
     const m=track.maneuver;
     return [m.home ? 1:0,m.enter ? 1:0,clamp(m.maxProgress/.26,0,1),
-      Math.min(m.passed.size,2)/2,m.returned ? 1:0,m.aheadAtReturn ? 1:0];
+      Math.min(m.passed.size,2)/2,m.returned ? 1:0,m.aheadAtReturn ? 1:0,...reactionFeatures(m)];
   }
 
   function snapshot(mode,track) {
     const m=track.maneuver,p=track.parking;
+    if (mode==="weave") {
+      const s=track.weave;
+      return {phases:[s.home,s.change,s.returned,s.reaction,s.later].filter(Boolean),laneChanges:s.changes,
+        neighborReaction:s.neighborReaction??null};
+    }
     return mode==="queue" ? {
-      phases:[m.home,m.enter,m.pass,m.returned].filter(Boolean),
+      phases:[m.home,m.enter,m.pass,m.returned,m.reaction].filter(Boolean),
       adjacentSeconds:m.enter && m.returned ? m.returned.t-m.enter.t : null,
-      passedVehicles:m.passed.size,followingGap:m.followingGap??null,
+      passedVehicles:m.passed.size,followingGap:m.followingGap??null,neighborReaction:m.neighborReaction??null,
       stationarySeconds:null,lineOverlapFraction:null
     } : {
       phases:[p.cross,p.stop].filter(Boolean),
@@ -193,8 +277,8 @@
   }
 
   function create(mode, calibration = {}) {
-    if (!["queue","parking"].includes(mode)) throw new Error("Unknown scene mode");
-    const cfg={dividerX:.5,frontY:.48,...calibration};
+    if (!["queue","parking","weave"].includes(mode)) throw new Error("Unknown scene mode");
+    const cfg={dividerX:.5,dividerY:.5,frontY:.48,...calibration};
     let tracks=[], events=[], nextId=1, previous=-1;
     return {push(image,time) {
       if (time<previous) throw new Error("Frames must use increasing timestamps");
@@ -204,14 +288,14 @@
       const used=matchTracks(tracks, boxes, time);
       boxes.forEach((b,i) => {
         if (!used.has(i)) tracks.push({id:nextId++,first:b,box:b,history:[],
-          born:time,last:time,since:null,event:null,parking:{},maneuver:{
+          born:time,last:time,since:null,event:null,parking:{},weave:{changes:0},maneuver:{
             passed:new Set(),maxProgress:0}});
       });
       const visible=tracks.filter(t => t.last===time);
       const observations=[];
       for (const track of visible) {
         const b=track.box;
-        track.history=track.history.filter(p => p.t>=time-1.5);
+        track.history=track.history.filter(p => p.t>=time-2.25);
         track.history.push({t:time,x:b.cx,y:b.cy});
       }
       for (const track of visible) {
@@ -231,16 +315,20 @@
           if (mode==="queue" && track.maneuver.followingGap && !track.event.evidence.followingGap) {
             track.event.evidence=snapshot(mode,track);
           }
+          if (mode==="weave" && track.weave.changes>track.event.evidence.laneChanges) {
+            track.event.end=time;track.event.evidence=snapshot(mode,track);
+          }
           continue;
         }
         const evidence=snapshot(mode,track);
-        if (mode==="queue" && (evidence.phases.length!==4 || !track.maneuver.aheadAtReturn)) continue;
+        if (mode==="queue" && (evidence.phases.length!==5 || !track.maneuver.aheadAtReturn)) continue;
+        if (mode==="weave" && (!track.weave.returned || !evidence.neighborReaction)) continue;
         if (mode==="parking" && !track.parking.stop) continue;
-        const reason=mode==="queue"
-          ? "Машина объехала очередь на левый поворот по соседней правой полосе и встроилась перед теми, кто ждал."
-          : "Неподвижная машина пересекает границу двух размеченных мест.";
+        const reason={queue:"Машина объехала очередь на левый поворот, вернулась перед ожидающими, и следующий водитель замедлился.",
+          weave:"После двух перестроений машина вернулась в ряд перед соседом. На следующих кадрах скорость соседа снизилась.",
+          parking:"Неподвижная машина пересекает границу двух размеченных мест."}[mode];
         track.event={id:mode+"-"+track.id,trackId:track.id,time,
-          start:mode==="queue" ? track.maneuver.enter.t : track.since,
+          start:mode==="queue" ? track.maneuver.enter.t : mode==="weave" ? track.weave.change.t : track.since,
           end:time,type:mode,score,box,reason,evidence};
         events.push(track.event);
       }

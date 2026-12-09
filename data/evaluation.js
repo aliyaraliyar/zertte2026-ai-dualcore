@@ -4,26 +4,31 @@ globalThis.JolEvaluation = {
     "domain": "synthetic top-down scenes only",
     "unit": "clip (contains any candidate)",
     "trainSeed": 24001,
-    "testSeed": 91013,
-    "framesPerClip": 26,
+    "testSeed": 260309,
+    "framesPerClipByMode": {
+      "queue": 51,
+      "parking": 26,
+      "weave": 51
+    },
     "fps": 5,
     "trainClipsPerMode": 160,
     "testClipsPerMode": 80,
     "calibration": {
-      "dividerX": 0.5
+      "dividerX": 0.5,
+      "dividerY": 0.5
     },
     "results": {
       "queue": {
         "model": {
-          "TP": 38,
-          "FP": 0,
-          "TN": 40,
-          "FN": 2,
+          "TP": 35,
+          "FP": 1,
+          "TN": 39,
+          "FN": 5,
           "n": 80,
-          "accuracy": 0.975,
-          "precision": 1,
-          "recall": 0.95,
-          "f1": 0.9743589743589743
+          "accuracy": 0.925,
+          "precision": 0.9722222222222222,
+          "recall": 0.875,
+          "f1": 0.9210526315789473
         },
         "singleFrameBaseline": {
           "TP": 40,
@@ -39,31 +44,35 @@ globalThis.JolEvaluation = {
         "variants": {
           "cuts-left-turn-queue": {
             "tested": 40,
-            "correct": 38
+            "correct": 35
           },
           "waits-in-queue": {
-            "tested": 7,
-            "correct": 7
+            "tested": 6,
+            "correct": 6
           },
           "never-returns": {
-            "tested": 7,
-            "correct": 7
+            "tested": 6,
+            "correct": 6
           },
           "starts-in-right-lane": {
-            "tested": 7,
-            "correct": 7
+            "tested": 6,
+            "correct": 6
           },
           "turns-away": {
-            "tested": 7,
-            "correct": 7
+            "tested": 6,
+            "correct": 6
           },
           "returns-behind": {
             "tested": 6,
             "correct": 6
           },
           "without-queue": {
-            "tested": 6,
-            "correct": 6
+            "tested": 5,
+            "correct": 5
+          },
+          "no-follower-response": {
+            "tested": 5,
+            "correct": 4
           }
         }
       },
@@ -81,14 +90,14 @@ globalThis.JolEvaluation = {
         },
         "singleFrameBaseline": {
           "TP": 40,
-          "FP": 14,
-          "TN": 26,
+          "FP": 12,
+          "TN": 28,
           "FN": 0,
           "n": 80,
-          "accuracy": 0.825,
-          "precision": 0.7407407407407407,
+          "accuracy": 0.85,
+          "precision": 0.7692307692307693,
           "recall": 1,
-          "f1": 0.851063829787234
+          "f1": 0.8695652173913043
         },
         "variants": {
           "parked-across": {
@@ -112,6 +121,56 @@ globalThis.JolEvaluation = {
             "correct": 10
           }
         }
+      },
+      "weave": {
+        "model": {
+          "TP": 34,
+          "FP": 0,
+          "TN": 40,
+          "FN": 6,
+          "n": 80,
+          "accuracy": 0.925,
+          "precision": 1,
+          "recall": 0.85,
+          "f1": 0.918918918918919
+        },
+        "singleFrameBaseline": {
+          "TP": 40,
+          "FP": 32,
+          "TN": 8,
+          "FN": 0,
+          "n": 80,
+          "accuracy": 0.6,
+          "precision": 0.5555555555555556,
+          "recall": 1,
+          "f1": 0.7142857142857143
+        },
+        "variants": {
+          "weave-with-follower-slowdown": {
+            "tested": 40,
+            "correct": 34
+          },
+          "single-spaced-change": {
+            "tested": 8,
+            "correct": 8
+          },
+          "double-change-no-response": {
+            "tested": 8,
+            "correct": 8
+          },
+          "distant-slowdown": {
+            "tested": 8,
+            "correct": 8
+          },
+          "steady-lane": {
+            "tested": 8,
+            "correct": 8
+          },
+          "other-lane-brakes": {
+            "tested": 8,
+            "correct": 8
+          }
+        }
       }
     }
   },
@@ -123,7 +182,7 @@ globalThis.JolEvaluation = {
         "detected": false,
         "candidateTimes": [],
         "evidence": [],
-        "framesAnalyzed": 50,
+        "framesAnalyzed": 70,
         "framesWithCandidateTrack": []
       },
       {
@@ -162,13 +221,13 @@ globalThis.JolEvaluation = {
             "adjacentSeconds": null,
             "passedVehicles": null,
             "followingGap": null,
-            "stationarySeconds": 3.000000000000001,
+            "stationarySeconds": 7.000000000000001,
             "lineOverlapFraction": 0.4444444444444448
           }
         ],
-        "framesAnalyzed": 50,
+        "framesAnalyzed": 70,
         "framesWithCandidateTrack": [
-          50
+          70
         ]
       },
       {
@@ -185,7 +244,7 @@ globalThis.JolEvaluation = {
         "expected": true,
         "detected": true,
         "candidateTimes": [
-          12
+          13.2
         ],
         "evidence": [
           {
@@ -233,6 +292,17 @@ globalThis.JolEvaluation = {
                   "w": 0.075,
                   "h": 0.12222222222222222
                 }
+              },
+              {
+                "key": "reaction",
+                "t": 13.2,
+                "label": "Машина в очереди замедляется",
+                "box": {
+                  "x": 0.43125,
+                  "y": 0.34444444444444444,
+                  "w": 0.0375,
+                  "h": 0.15555555555555556
+                }
               }
             ],
             "adjacentSeconds": 7.3999999999999995,
@@ -248,6 +318,20 @@ globalThis.JolEvaluation = {
                 "h": 0.15555555555555556
               }
             },
+            "neighborReaction": {
+              "trackId": 2,
+              "time": 13.2,
+              "beforeSpeed": 0.02129629629629628,
+              "afterSpeed": 0.0063492063492063275,
+              "gapFractionOfFrame": 0,
+              "axis": "y",
+              "box": {
+                "x": 0.43125,
+                "y": 0.34444444444444444,
+                "w": 0.0375,
+                "h": 0.15555555555555556
+              }
+            },
             "stationarySeconds": null,
             "lineOverlapFraction": null
           }
@@ -256,6 +340,105 @@ globalThis.JolEvaluation = {
         "framesWithCandidateTrack": [
           80
         ]
+      },
+      {
+        "file": "weave-negative.mp4",
+        "expected": false,
+        "detected": false,
+        "candidateTimes": [],
+        "evidence": [],
+        "framesAnalyzed": 80,
+        "framesWithCandidateTrack": [],
+        "observedLaneChange": true
+      },
+      {
+        "file": "weave-positive.mp4",
+        "expected": true,
+        "detected": true,
+        "candidateTimes": [
+          12.4
+        ],
+        "evidence": [
+          {
+            "phases": [
+              {
+                "key": "home",
+                "t": 0,
+                "label": "Движение в исходной полосе",
+                "box": {
+                  "x": 0.0375,
+                  "y": 0.5666666666666667,
+                  "w": 0.08125,
+                  "h": 0.06666666666666667
+                }
+              },
+              {
+                "key": "change",
+                "t": 4,
+                "label": "Первое перестроение",
+                "box": {
+                  "x": 0.26875,
+                  "y": 0.4,
+                  "w": 0.06875,
+                  "h": 0.12222222222222222
+                }
+              },
+              {
+                "key": "return",
+                "t": 10.8,
+                "label": "Возврат перед соседней машиной",
+                "box": {
+                  "x": 0.65,
+                  "y": 0.4777777777777778,
+                  "w": 0.06875,
+                  "h": 0.12222222222222222
+                }
+              },
+              {
+                "key": "reaction",
+                "t": 12,
+                "label": "Машина сзади замедляется",
+                "box": {
+                  "x": 0.55625,
+                  "y": 0.5666666666666667,
+                  "w": 0.08125,
+                  "h": 0.06666666666666667
+                }
+              },
+              {
+                "key": "third",
+                "t": 14.4,
+                "label": "Ещё одно перестроение",
+                "box": {
+                  "x": 0.81875,
+                  "y": 0.4111111111111111,
+                  "w": 0.05625,
+                  "h": 0.13333333333333333
+                }
+              }
+            ],
+            "laneChanges": 3,
+            "neighborReaction": {
+              "trackId": 3,
+              "time": 12,
+              "beforeSpeed": 0.03307291666666665,
+              "afterSpeed": 0.010267857142857202,
+              "gapFractionOfFrame": 0.025000000000000022,
+              "axis": "x",
+              "box": {
+                "x": 0.55625,
+                "y": 0.5666666666666667,
+                "w": 0.08125,
+                "h": 0.06666666666666667
+              }
+            }
+          }
+        ],
+        "framesAnalyzed": 80,
+        "framesWithCandidateTrack": [
+          80
+        ],
+        "observedLaneChange": true
       }
     ],
     "monochromeStress": [
@@ -265,7 +448,7 @@ globalThis.JolEvaluation = {
         "detected": false,
         "candidateTimes": [],
         "evidence": [],
-        "framesAnalyzed": 50,
+        "framesAnalyzed": 70,
         "framesWithCandidateTrack": []
       },
       {
@@ -276,6 +459,16 @@ globalThis.JolEvaluation = {
         "evidence": [],
         "framesAnalyzed": 80,
         "framesWithCandidateTrack": []
+      },
+      {
+        "file": "weave-positive.mp4",
+        "expected": true,
+        "detected": false,
+        "candidateTimes": [],
+        "evidence": [],
+        "framesAnalyzed": 80,
+        "framesWithCandidateTrack": [],
+        "observedLaneChange": false
       }
     ]
   }

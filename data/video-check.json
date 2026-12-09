@@ -6,7 +6,7 @@
       "detected": false,
       "candidateTimes": [],
       "evidence": [],
-      "framesAnalyzed": 50,
+      "framesAnalyzed": 70,
       "framesWithCandidateTrack": []
     },
     {
@@ -45,13 +45,13 @@
           "adjacentSeconds": null,
           "passedVehicles": null,
           "followingGap": null,
-          "stationarySeconds": 3.000000000000001,
+          "stationarySeconds": 7.000000000000001,
           "lineOverlapFraction": 0.4444444444444448
         }
       ],
-      "framesAnalyzed": 50,
+      "framesAnalyzed": 70,
       "framesWithCandidateTrack": [
-        50
+        70
       ]
     },
     {
@@ -68,7 +68,7 @@
       "expected": true,
       "detected": true,
       "candidateTimes": [
-        12
+        13.2
       ],
       "evidence": [
         {
@@ -116,6 +116,17 @@
                 "w": 0.075,
                 "h": 0.12222222222222222
               }
+            },
+            {
+              "key": "reaction",
+              "t": 13.2,
+              "label": "Машина в очереди замедляется",
+              "box": {
+                "x": 0.43125,
+                "y": 0.34444444444444444,
+                "w": 0.0375,
+                "h": 0.15555555555555556
+              }
             }
           ],
           "adjacentSeconds": 7.3999999999999995,
@@ -131,6 +142,20 @@
               "h": 0.15555555555555556
             }
           },
+          "neighborReaction": {
+            "trackId": 2,
+            "time": 13.2,
+            "beforeSpeed": 0.02129629629629628,
+            "afterSpeed": 0.0063492063492063275,
+            "gapFractionOfFrame": 0,
+            "axis": "y",
+            "box": {
+              "x": 0.43125,
+              "y": 0.34444444444444444,
+              "w": 0.0375,
+              "h": 0.15555555555555556
+            }
+          },
           "stationarySeconds": null,
           "lineOverlapFraction": null
         }
@@ -139,6 +164,105 @@
       "framesWithCandidateTrack": [
         80
       ]
+    },
+    {
+      "file": "weave-negative.mp4",
+      "expected": false,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 80,
+      "framesWithCandidateTrack": [],
+      "observedLaneChange": true
+    },
+    {
+      "file": "weave-positive.mp4",
+      "expected": true,
+      "detected": true,
+      "candidateTimes": [
+        12.4
+      ],
+      "evidence": [
+        {
+          "phases": [
+            {
+              "key": "home",
+              "t": 0,
+              "label": "Движение в исходной полосе",
+              "box": {
+                "x": 0.0375,
+                "y": 0.5666666666666667,
+                "w": 0.08125,
+                "h": 0.06666666666666667
+              }
+            },
+            {
+              "key": "change",
+              "t": 4,
+              "label": "Первое перестроение",
+              "box": {
+                "x": 0.26875,
+                "y": 0.4,
+                "w": 0.06875,
+                "h": 0.12222222222222222
+              }
+            },
+            {
+              "key": "return",
+              "t": 10.8,
+              "label": "Возврат перед соседней машиной",
+              "box": {
+                "x": 0.65,
+                "y": 0.4777777777777778,
+                "w": 0.06875,
+                "h": 0.12222222222222222
+              }
+            },
+            {
+              "key": "reaction",
+              "t": 12,
+              "label": "Машина сзади замедляется",
+              "box": {
+                "x": 0.55625,
+                "y": 0.5666666666666667,
+                "w": 0.08125,
+                "h": 0.06666666666666667
+              }
+            },
+            {
+              "key": "third",
+              "t": 14.4,
+              "label": "Ещё одно перестроение",
+              "box": {
+                "x": 0.81875,
+                "y": 0.4111111111111111,
+                "w": 0.05625,
+                "h": 0.13333333333333333
+              }
+            }
+          ],
+          "laneChanges": 3,
+          "neighborReaction": {
+            "trackId": 3,
+            "time": 12,
+            "beforeSpeed": 0.03307291666666665,
+            "afterSpeed": 0.010267857142857202,
+            "gapFractionOfFrame": 0.025000000000000022,
+            "axis": "x",
+            "box": {
+              "x": 0.55625,
+              "y": 0.5666666666666667,
+              "w": 0.08125,
+              "h": 0.06666666666666667
+            }
+          }
+        }
+      ],
+      "framesAnalyzed": 80,
+      "framesWithCandidateTrack": [
+        80
+      ],
+      "observedLaneChange": true
     }
   ],
   "monochromeStress": [
@@ -148,7 +272,7 @@
       "detected": false,
       "candidateTimes": [],
       "evidence": [],
-      "framesAnalyzed": 50,
+      "framesAnalyzed": 70,
       "framesWithCandidateTrack": []
     },
     {
@@ -159,6 +283,16 @@
       "evidence": [],
       "framesAnalyzed": 80,
       "framesWithCandidateTrack": []
+    },
+    {
+      "file": "weave-positive.mp4",
+      "expected": true,
+      "detected": false,
+      "candidateTimes": [],
+      "evidence": [],
+      "framesAnalyzed": 80,
+      "framesWithCandidateTrack": [],
+      "observedLaneChange": false
     }
   ]
 }
