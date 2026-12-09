@@ -15,15 +15,15 @@ globalThis.JolEvaluation = {
     "results": {
       "queue": {
         "model": {
-          "TP": 36,
+          "TP": 38,
           "FP": 0,
           "TN": 40,
-          "FN": 4,
+          "FN": 2,
           "n": 80,
-          "accuracy": 0.95,
+          "accuracy": 0.975,
           "precision": 1,
-          "recall": 0.9,
-          "f1": 0.9473684210526315
+          "recall": 0.95,
+          "f1": 0.9743589743589743
         },
         "singleFrameBaseline": {
           "TP": 40,
@@ -37,11 +37,11 @@ globalThis.JolEvaluation = {
           "f1": 0.6666666666666666
         },
         "variants": {
-          "overtake-and-return": {
+          "cuts-left-turn-queue": {
             "tested": 40,
-            "correct": 36
+            "correct": 38
           },
-          "stay-home": {
+          "waits-in-queue": {
             "tested": 7,
             "correct": 7
           },
@@ -49,11 +49,11 @@ globalThis.JolEvaluation = {
             "tested": 7,
             "correct": 7
           },
-          "starts-opposite": {
+          "starts-in-right-lane": {
             "tested": 7,
             "correct": 7
           },
-          "left-turn": {
+          "turns-away": {
             "tested": 7,
             "correct": 7
           },
@@ -159,9 +159,9 @@ globalThis.JolEvaluation = {
                 }
               }
             ],
-            "oncomingSeconds": null,
+            "adjacentSeconds": null,
             "passedVehicles": null,
-            "otherApproach": null,
+            "followingGap": null,
             "stationarySeconds": 3.000000000000001,
             "lineOverlapFraction": 0.4444444444444448
           }
@@ -185,7 +185,7 @@ globalThis.JolEvaluation = {
         "expected": true,
         "detected": true,
         "candidateTimes": [
-          11.8
+          12
         ],
         "evidence": [
           {
@@ -193,21 +193,21 @@ globalThis.JolEvaluation = {
               {
                 "key": "home",
                 "t": 0,
-                "label": "Движение в своей полосе",
+                "label": "Движение в очереди",
                 "box": {
-                  "x": 0.53125,
-                  "y": 0.8555555555555555,
+                  "x": 0.43125,
+                  "y": 0.8444444444444444,
                   "w": 0.0375,
-                  "h": 0.14444444444444443
+                  "h": 0.15555555555555556
                 }
               },
               {
                 "key": "enter",
-                "t": 4.8,
-                "label": "Выезд на встречную полосу",
+                "t": 4.2,
+                "label": "Выезд в соседнюю правую полосу",
                 "box": {
-                  "x": 0.45,
-                  "y": 0.7,
+                  "x": 0.46875,
+                  "y": 0.7333333333333333,
                   "w": 0.08125,
                   "h": 0.12222222222222222
                 }
@@ -217,34 +217,36 @@ globalThis.JolEvaluation = {
                 "t": 6.6,
                 "label": "Опережение автомобиля из очереди",
                 "box": {
-                  "x": 0.43125,
-                  "y": 0.5555555555555556,
-                  "w": 0.0375,
+                  "x": 0.53125,
+                  "y": 0.5666666666666667,
+                  "w": 0.04375,
                   "h": 0.15555555555555556
                 }
               },
               {
                 "key": "return",
-                "t": 11.4,
-                "label": "Возвращение в свою полосу",
+                "t": 11.6,
+                "label": "Возвращение в очередь впереди",
                 "box": {
-                  "x": 0.475,
-                  "y": 0.23333333333333334,
+                  "x": 0.45,
+                  "y": 0.2777777777777778,
                   "w": 0.075,
                   "h": 0.12222222222222222
                 }
               }
             ],
-            "oncomingSeconds": 6.6000000000000005,
+            "adjacentSeconds": 7.3999999999999995,
             "passedVehicles": 2,
-            "otherApproach": {
-              "trackId": 4,
-              "time": 10.8,
+            "followingGap": {
+              "trackId": 2,
+              "time": 13,
               "gapFractionOfFrame": 0.011111111111111127,
-              "earlierTime": 5.4,
-              "earlierSpeed": 0.013888888888888883,
-              "nearTime": 10.8,
-              "nearSpeed": 0.009259259259259241
+              "box": {
+                "x": 0.43125,
+                "y": 0.34444444444444444,
+                "w": 0.0375,
+                "h": 0.15555555555555556
+              }
             },
             "stationarySeconds": null,
             "lineOverlapFraction": null

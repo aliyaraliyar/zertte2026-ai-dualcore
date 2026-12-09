@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import av
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from scene_art import make_background, place_car
 
@@ -54,51 +54,63 @@ def queue_pose(time, overtake):
     # Distance along the road drives both lane changes. The derivative gives
     # the heading of the car, so it keeps turning in the direction of travel.
     if not overtake:
-        return 705, 662 - 12 * smooth_step((time - 5.0) / 3.9), 0.0
-    y = 662 - 563 * drive_progress(time - 1.85, 12.65, 1.3, 1.95)
-    leaving = bounded((651 - y) / 193)
-    returning = bounded((320 - y) / 199)
-    x = 705 - 130 * smooth_step(leaving) + 130 * smooth_step(returning)
-    dx = (-130 / 193 * 30 * (leaving * (1 - leaving)) ** 2
-          + 130 / 199 * 30 * (returning * (1 - returning)) ** 2)
+        return 575, 660 - 55 * smooth_step((time - 11.5) / 4.4), 0.0
+    y = 660 - 485 * drive_progress(time - 1.55, 12.45, 1.2, 1.9)
+    leaving = bounded((654 - y) / 157)
+    returning = bounded((326 - y) / 151)
+    x = 575 + 130 * smooth_step(leaving) - 130 * smooth_step(returning)
+    dx = (130 / 157 * 30 * (leaving * (1 - leaving)) ** 2
+          - 130 / 151 * 30 * (returning * (1 - returning)) ** 2)
     return x, y, math.degrees(math.atan(dx))
 
 
-def ramp_distance(time, start, duration):
-    """Distance contributed by a smooth transition to one extra pixel/second."""
-    elapsed = time - start
-    u = bounded(elapsed / duration)
-    return duration * (u ** 6 - 3 * u ** 5 + 2.5 * u ** 4) + max(0.0, elapsed - duration)
+def draw_signal(image, left_green):
+    draw = ImageDraw.Draw(image)
+    # The additional section is beside the lowest lens of the main signal.
+    draw.rounded_rectangle((454,126,463,234),radius=3,fill=(83,89,85))
+    draw.rounded_rectangle((437,111,480,201),radius=9,fill=(38,44,45),outline=(178,177,162),width=2)
+    for y, color in [(129,(91,62,59)),(155,(87,78,58)),(181,(45,75,58))]:
+        draw.ellipse((447,y-9,467,y+9),fill=color,outline=(23,30,31),width=2)
+    draw.polygon([(457,173),(450,180),(454,180),(454,188),(460,188),(460,180),(464,180)],fill=(96,213,140))
+    draw.rounded_rectangle((388,159,439,201),radius=7,fill=(34,42,42),outline=(166,168,153),width=2)
+    color=(100,244,161) if left_green else (69,86,75)
+    draw.polygon([(396,180),(412,167),(412,174),(430,174),(430,186),(412,186),(412,193)],fill=color)
 
 
-def oncoming_y(time, overtake):
-    # The approaching driver eases off while the amber sedan is on this lane.
-    y = -28 + 9 * time + 15 * ramp_distance(time, 1.9, 2.5)
-    if overtake:
-        y -= 18 * ramp_distance(time, 6.75, 2.25)
-        y += 71 * ramp_distance(time, 11.9, 3.2)
-    else:
-        y += 24 * ramp_distance(time, 6.75, 3.2)
-    return y
+def first_car(time):
+    # The original first driver moves off on green. The yellow sedan takes
+    # the newly released gap in front of the blue car.
+    distance = 433 * drive_progress(time-9.45, 6.5, 1.25, .5)
+    if distance <= 51:
+        return 575, 166-distance, 0
+    radius = 70
+    arc = math.pi*radius/2
+    if distance <= 51+arc:
+        phi = (distance-51)/radius
+        return 575-radius*(1-math.cos(phi)), 115-radius*math.sin(phi), -math.degrees(phi)
+    return 505-(distance-51-arc), 45, -90
 
 
 def queue_frame(background, time, overtake):
     image = background.copy()
-    lead_y = 354 - 13 * smooth_step((time - 2.9) / 3.4) - 8 * smooth_step((time - 12.9) / 2.7)
-    rear_y = 481 - 10 * smooth_step((time - 3.7) / 3.1) - 7 * smooth_step((time - 13.25) / 2.6)
-    place_car(image, 705, lead_y, 0, "suv", BLUE, length=109,
-              brake=time < 2.9 or 6.3 < time < 12.9 or time > 15.4)
-    place_car(image, 705, rear_y, 0, "hatch", RED, length=103,
-              brake=time < 3.7 or 6.8 < time < 13.25 or time > 15.45)
-    place_car(image, 575, oncoming_y(time, overtake), 180, "sedan", VIOLET,
-              length=107, brake=overtake and 7.3 < time < 11.9)
+    green_at = 9.2
+    draw_signal(image, time >= green_at)
+    front_x, front_y, front_heading = first_car(time)
+    place_car(image, front_x, front_y, front_heading, "sedan", (125,133,137), length=104, brake=time<9.45)
+    lead_y = 350 - (47 if overtake else 137) * smooth_step((time-green_at-.35) / (3.2 if overtake else 6.3))
+    rear_y = 488 - (39 if overtake else 93) * smooth_step((time-green_at-1.1) / (4.0 if overtake else 6.0))
+    place_car(image, 575, lead_y, 0, "suv", BLUE, length=109,
+              brake=time < green_at+.35 or (overtake and time > 11.6))
+    place_car(image, 575, rear_y, 0, "hatch", RED, length=103,
+              brake=time < green_at+1.1 or (overtake and time > 12.9))
+    place_car(image, 705, 169 - 71*time, 0, "sedan", VIOLET, length=107)
     x, y, heading = queue_pose(time, overtake)
     signal = None
     if overtake and int(time * 2.5) % 2 == 0:
         if 1.15 < time < 6.6:
-            signal = "left"
-        elif 8.1 < time < 13.3:
             signal = "right"
+        elif 8.1 < time < 13.3:
+            signal = "left"
     braking = (time < 1.65 or time > 12.8) if overtake else (time < 5.0 or time > 8.9)
     place_car(image, x, y, heading, "sedan", AMBER, length=106, brake=braking, signal=signal)
     return image

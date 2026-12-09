@@ -13,15 +13,15 @@
   "results": {
     "queue": {
       "model": {
-        "TP": 36,
+        "TP": 38,
         "FP": 0,
         "TN": 40,
-        "FN": 4,
+        "FN": 2,
         "n": 80,
-        "accuracy": 0.95,
+        "accuracy": 0.975,
         "precision": 1,
-        "recall": 0.9,
-        "f1": 0.9473684210526315
+        "recall": 0.95,
+        "f1": 0.9743589743589743
       },
       "singleFrameBaseline": {
         "TP": 40,
@@ -35,11 +35,11 @@
         "f1": 0.6666666666666666
       },
       "variants": {
-        "overtake-and-return": {
+        "cuts-left-turn-queue": {
           "tested": 40,
-          "correct": 36
+          "correct": 38
         },
-        "stay-home": {
+        "waits-in-queue": {
           "tested": 7,
           "correct": 7
         },
@@ -47,11 +47,11 @@
           "tested": 7,
           "correct": 7
         },
-        "starts-opposite": {
+        "starts-in-right-lane": {
           "tested": 7,
           "correct": 7
         },
-        "left-turn": {
+        "turns-away": {
           "tested": 7,
           "correct": 7
         },

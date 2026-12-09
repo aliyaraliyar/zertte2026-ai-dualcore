@@ -1,3 +1,5 @@
 # Дисциплина водителей в Алматы · elevenlabs.io
 
-[Посмотреть демонстрацию на Google Drive](https://drive.google.com/file/d/1aC8nsoVZWVETisDBkafZbhwZz27aRYN8/view). Длительность — 2 минуты 32 секунды. Для показа без интернета сохраните [MP4](walkthrough-elevenlabs.io.mp4) и [русские субтитры](walkthrough-elevenlabs.io.ru.srt) в одной папке.
+[Смотреть на Google Drive · 2 мин 29 с](https://drive.google.com/file/d/1aC8nsoVZWVETisDBkafZbhwZz27aRYN8/view) · [Скачать MP4](walkthrough-elevenlabs.io.mp4) · [Русские субтитры, SRT](walkthrough-elevenlabs.io.ru.srt)
+
+Скачайте оба файла в одну папку для офлайн-показа. В ролике показан объезд очереди на левый поворот по соседней попутной полосе. На сайте можно самому проверить кадры и действие кнопок решения. Фрагменты о кнопках и разборе записи озвучены голосом Marina (ElevenLabs). Новые комментарии к манёврам и городскому пилоту озвучены локально голосом Dmitri (Piper).

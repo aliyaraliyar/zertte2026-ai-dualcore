@@ -6,7 +6,7 @@
   const context = overlay.getContext("2d");
   const sampleCanvas = document.createElement("canvas");
   const pixelReader = sampleCanvas.getContext("2d", {willReadFrequently: true});
-  const defaults = {queue: "Выезд на встречную", parking: "Парковка на два места"};
+  const defaults = {queue: "Без очереди на поворот", parking: "Парковка на два места"};
   const storeKey = "jol.educational.decisions.v2";
   let mode = "queue", sourceId = "", objectUrl = "", uploaded = null, sourceReady = false;
   let frames = [], events = [], selectedId = null, busy = false, version = 0;
@@ -88,13 +88,13 @@
         button.onclick = () => inspectFrame(phase.t);
         $("phases").append(button);
       }
-      if (event.evidence.otherApproach) {
-        const approach=event.evidence.otherApproach, button=document.createElement("button"), time=document.createElement("time");
+      if (evidence.followingGap) {
+        const gap=evidence.followingGap, button=document.createElement("button"), time=document.createElement("time");
         button.type="button"; button.className="phase";
-        time.textContent=decimal(approach.time);
-        button.append(time,document.createTextNode("Сближение со встречным"));
-        button.onclick=()=>inspectFrame(approach.time);
-        const insertion=Array.from($("phases").children).find((_,index)=>phases[index].t>approach.time);
+        time.textContent=decimal(gap.time);
+        button.append(time,document.createTextNode("Промежуток до машины сзади"));
+        button.onclick=()=>inspectFrame(gap.time);
+        const insertion=Array.from($("phases").children).find((_,index)=>phases[index].t>gap.time);
         $("phases").insertBefore(button,insertion || null);
       }
     } else {
@@ -110,19 +110,13 @@
     }
     stat("Кадров", frames.length);
     stat("Треков", new Set(frames.flatMap(f => f.boxes.map(b=>b.id))).size);
-    if (Number.isFinite(evidence?.oncomingSeconds)) stat("На встречной",decimal(evidence.oncomingSeconds));
+    if (Number.isFinite(evidence?.adjacentSeconds)) stat("В правой полосе",decimal(evidence.adjacentSeconds));
     if (Number.isFinite(evidence?.passedVehicles)) stat("Опережено машин",evidence.passedVehicles);
     if (Number.isFinite(evidence?.stationarySeconds)) stat("Без движения",decimal(evidence.stationarySeconds));
     if (Number.isFinite(evidence?.lineOverlapFraction)) stat("Ширина рамки за линией",Math.round(evidence.lineOverlapFraction*100)+"%");
-    const near=evidence?.otherApproach;
-    if (near && Number.isFinite(near.gapFractionOfFrame)) {
-      stat("Зазор рамок при сближении",(100*near.gapFractionOfFrame).toLocaleString("ru-RU",{maximumFractionDigits:1})+"% высоты кадра");
-      if (Number.isFinite(near.earlierSpeed) && Number.isFinite(near.nearSpeed)) {
-        const note=document.createElement("p");
-        const speed=v=>(100*v).toLocaleString("ru-RU",{maximumFractionDigits:2});
-        note.textContent="Вертикальная скорость встречной машины в кадре: "+speed(near.earlierSpeed)+" → "+speed(near.nearSpeed)+"% высоты/с. Видео показывает изменение движения. Причину замедления устанавливает проверяющий.";
-        note.className="measurement-note"; $("measurements").append(note);
-      }
+    const gap=evidence?.followingGap;
+    if (gap && Number.isFinite(gap.gapFractionOfFrame)) {
+      stat("Просвет до машины сзади",(100*gap.gapFractionOfFrame).toLocaleString("ru-RU",{maximumFractionDigits:1})+"% высоты кадра");
     }
   }
 
@@ -162,6 +156,8 @@
       for (const [key, record] of Object.entries(saved)) {
         if (!record || !["confirmed","rejected"].includes(record.decision) ||
             !Object.hasOwn(defaults,record.mode) || !Number.isFinite(record.at)) continue;
+        // The previous road model observed an entirely different manoeuvre.
+        if (record.mode === "queue" && record.scenario !== "left-turn-queue") continue;
         let parts;
         try { parts = JSON.parse(key); } catch { continue; }
         if (!Array.isArray(parts) || ![3,6].includes(parts.length)) continue;
@@ -193,8 +189,7 @@
     const points = Math.max(0, 100 - 10 * confirmed);
     $("rating").textContent = points;
     $("rating-meter").style.width = points + "%";
-    $("rating-label").textContent = confirmed >= 5 ? "Симуляция штрафа" :
-      confirmed >= 3 ? "Ограничение на неделю · симуляция" :
+    $("rating-label").textContent = confirmed >= 3 ? "Повторные эпизоды · разбор" :
       confirmed ? "Учебное предупреждение" : "Стартовый рейтинг";
     $("profile-note").textContent = confirmed
       ? "Подтверждено эпизодов: " + confirmed + ". Каждое подтверждение снимает 10 баллов."
@@ -333,7 +328,7 @@
   function decide(decision) {
     const e = selectedEvent();
     if (!e || busy) return;
-    decisions[decisionKey(e)] = {decision, mode, start:e.start, at:Date.now()};
+    decisions[decisionKey(e)] = {decision, mode, scenario:mode === "queue" ? "left-turn-queue" : "parking", start:e.start, at:Date.now()};
     profile(); persist(); review();
   }
   function finishBusy() {
@@ -357,6 +352,10 @@
     $("queue-tab").setAttribute("aria-pressed", String(mode === "queue"));
     $("parking-tab").setAttribute("aria-pressed", String(mode === "parking"));
     $("video-heading").textContent = defaults[mode];
+    $("scene-intro").textContent = custom ? "Совместите границу с разметкой на своей записи и проверьте, хватает ли наблюдений для разбора." :
+      mode === "parking" ? "Сравните положение кузова с линией между местами во время заезда и после остановки." :
+      $("sample").value === "negative" ? "На этой записи машины ждут левую стрелку в одном ряду. Проверьте, сохранится ли их порядок." :
+      "Пока машины ждут левую стрелку, одна объезжает очередь справа. Проследите, где она возвращается в ряд.";
     updateQuiz();
     sourceId = custom ? JSON.stringify([uploaded.name,uploaded.size,uploaded.lastModified]) :
       mode + "-" + $("sample").value;

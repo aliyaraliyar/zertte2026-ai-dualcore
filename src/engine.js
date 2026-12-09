@@ -95,60 +95,54 @@
     const state=track.maneuver;
     // Separate the two lane interiors from the divideline's uncertainty band.
     const deadband=.009;
-    const left=b.cx<divider-deadband, right=b.cx>divider+deadband;
-    if (!state.home && track.first.cx>divider+deadband && right) {
-      state.home=mark("home",time,"Движение в своей полосе",b);
+    const inQueue=b.cx<divider-deadband, alongside=b.cx>divider+deadband;
+    if (!state.home && track.first.cx<divider-deadband && inQueue) {
+      state.home=mark("home",time,"Движение в очереди",b);
       state.homeAhead=new Set();
     }
-    if (!state.home || state.returned) return;
-    if (!state.enter && !left) {
+    if (!state.home) return;
+    if (state.returned) {
+      // A rotated box may overlap the next car longitudinally while the
+      // vehicle is still straddling both lanes. Measure after it is inside.
+      if (state.followingId && !state.followingGap && b.x+b.w<divider-deadband) {
+        const following=visible.find(other=>other.id===state.followingId);
+        if (following && following.box.x+following.box.w<divider) {
+          const gap=following.box.y-(b.y+b.h);
+          if (gap>.005) state.followingGap={trackId:following.id,time,gapFractionOfFrame:gap,box:plainBox(following.box)};
+        }
+      }
+      return;
+    }
+    if (!state.enter && !alongside) {
       // Capture vehicles already ahead before the target leaves its lane.
       for (const other of visible) {
-        if (other.id!==track.id && other.box.cx>divider+deadband &&
+        if (other.id!==track.id && other.box.cx<divider-deadband &&
             other.box.cy < b.cy-.03) state.homeAhead.add(other.id);
       }
       return;
     }
-    if (!state.enter && left) {
-      state.enter=mark("enter",time,"Выезд на встречную полосу",b);
+    if (!state.enter && alongside) {
+      state.enter=mark("enter",time,"Выезд в соседнюю правую полосу",b);
       state.departY=b.cy;
     }
-    if (left) {
+    if (alongside) {
       state.maxProgress=Math.max(state.maxProgress,state.departY-b.cy);
       for (const other of visible) {
         if (other.id===track.id) continue;
         const p=other.box;
-        if (state.homeAhead.has(other.id) && p.cx>divider+deadband &&
+        if (state.homeAhead.has(other.id) && p.cx<divider-deadband &&
             b.cy < p.cy-.025) {
           state.passed.add(other.id);
           state.pass ||= mark("pass",time,"Опережение автомобиля из очереди",b);
         }
-        // A reduction in separation alone doesn't prove braking or interference.
-        const approaching=p.cx<divider-deadband && Math.abs(p.cx-b.cx)<.095 &&
-          p.cy-other.first.cy>.045 && p.cy<b.cy;
-        if (approaching) {
-          const gap=Math.max(0,(b.cy-b.h/2)-(p.cy+p.h/2));
-          const past=other.history.find(point => point.t >= time-1.21);
-          const dt=past ? time-past.t : 0;
-          const speed=dt>=.8 ? Math.max(0,(p.cy-past.y)/dt) : null;
-          const earlier=state.speeds.get(other.id) || [];
-          if (!state.approach || gap < state.approach.gapFractionOfFrame) {
-            const reference=earlier.find(s => time-s.t>=1.5);
-            state.approach={trackId:other.id,time,gapFractionOfFrame:gap,
-              earlierTime:reference?.t??null,earlierSpeed:reference?.speed??null,
-              nearTime:time,nearSpeed:speed};
-          }
-          if (speed!==null && (!earlier.length || time-earlier.at(-1).t>=.6)) {
-            earlier.push({t:time,speed});state.speeds.set(other.id,earlier);
-          }
-        }
       }
-    } else if (right) {
-      state.aheadAtReturn=[...state.homeAhead].some(id => {
-        const other=visible.find(v=>v.id===id);
-        return other && state.passed.has(id) && b.cy<other.box.cy-.025;
-      });
-      state.returned=mark("return",time,"Возвращение в свою полосу",b);
+    } else if (inQueue) {
+      const following=visible.filter(other => state.passed.has(other.id) &&
+        other.box.cx<divider-deadband && b.cy<other.box.cy-.025)
+        .sort((a,c)=>a.box.cy-c.box.cy)[0];
+      state.aheadAtReturn=!!following;
+      state.followingId=following?.id;
+      state.returned=mark("return",time,"Возвращение в очередь впереди",b);
     }
   }
 
@@ -188,12 +182,12 @@
     const m=track.maneuver,p=track.parking;
     return mode==="queue" ? {
       phases:[m.home,m.enter,m.pass,m.returned].filter(Boolean),
-      oncomingSeconds:m.enter && m.returned ? m.returned.t-m.enter.t : null,
-      passedVehicles:m.passed.size,otherApproach:m.approach??null,
+      adjacentSeconds:m.enter && m.returned ? m.returned.t-m.enter.t : null,
+      passedVehicles:m.passed.size,followingGap:m.followingGap??null,
       stationarySeconds:null,lineOverlapFraction:null
     } : {
       phases:[p.cross,p.stop].filter(Boolean),
-      oncomingSeconds:null,passedVehicles:null,otherApproach:null,
+      adjacentSeconds:null,passedVehicles:null,followingGap:null,
       stationarySeconds:p.stationary??null,lineOverlapFraction:p.overlap
     };
   }
@@ -211,7 +205,7 @@
       boxes.forEach((b,i) => {
         if (!used.has(i)) tracks.push({id:nextId++,first:b,box:b,history:[],
           born:time,last:time,since:null,event:null,parking:{},maneuver:{
-            passed:new Set(),speeds:new Map(),maxProgress:0}});
+            passed:new Set(),maxProgress:0}});
       });
       const visible=tracks.filter(t => t.last===time);
       const observations=[];
@@ -234,13 +228,16 @@
           if (mode==="parking" && track.parking.stop) {
             track.event.end=time;track.event.evidence=snapshot(mode,track);
           }
+          if (mode==="queue" && track.maneuver.followingGap && !track.event.evidence.followingGap) {
+            track.event.evidence=snapshot(mode,track);
+          }
           continue;
         }
         const evidence=snapshot(mode,track);
         if (mode==="queue" && (evidence.phases.length!==4 || !track.maneuver.aheadAtReturn)) continue;
         if (mode==="parking" && !track.parking.stop) continue;
         const reason=mode==="queue"
-          ? "Автомобиль выехал налево из своей полосы, опередил очередь по встречной и вернулся перед ней."
+          ? "Машина объехала очередь на левый поворот по соседней правой полосе и встроилась перед теми, кто ждал."
           : "Неподвижная машина пересекает границу двух размеченных мест.";
         track.event={id:mode+"-"+track.id,trackId:track.id,time,
           start:mode==="queue" ? track.maneuver.enter.t : track.since,

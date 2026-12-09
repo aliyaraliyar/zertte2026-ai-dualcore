@@ -68,7 +68,7 @@
     ctx.fillRect(left, top, right - left, bottom - top);
     if (queue) {
       ctx.fillStyle = "#302624";
-      ctx.fillRect(left, y(0), right - left, bottom - y(0));
+      ctx.fillRect(left, top, right - left, y(0)-top);
     }
     ctx.font = "11px Segoe UI, sans-serif";
     ctx.textBaseline = "middle";
@@ -140,7 +140,7 @@
     range = queue ? Math.max(5, Math.ceil(Math.max(...points.map(p => Math.abs(p.value || 0))) / 5) * 5) : 50;
     title.textContent = queue ? "Положение центра машины относительно разметки" : "Доля ширины машины за разделительной линией";
     help.textContent = queue
-      ? "Ноль — разделитель. Выше нуля центр находится справа, в своей полосе. Ниже — слева, на встречной. Отклонение показано в процентах ширины кадра."
+      ? "Ноль — прерывистая линия. Выше нуля центр машины находится справа, в соседней попутной полосе. Ниже — слева, в очереди на поворот. Шкала показывает проценты ширины кадра."
       : "Ноль означает, что рамка машины целиком по одну сторону линии. Значение 50% означает, что линия делит рамку пополам.";
     redraw();
   }

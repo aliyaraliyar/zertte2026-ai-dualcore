@@ -17,10 +17,10 @@ const W=112,H=88;
 function scene(mode,index,random) {
   const kind=index%8, positive=mode==="queue" ? index%2===0 : kind<4;
   const negativeIndex=Math.floor(index/2)%6;
-  const variant=mode==="queue" ? (positive ? "overtake-and-return" :
-    ["stay-home","never-returns","starts-opposite","left-turn","returns-behind","without-queue"][negativeIndex])
+  const variant=mode==="queue" ? (positive ? "cuts-left-turn-queue" :
+    ["waits-in-queue","never-returns","starts-in-right-lane","turns-away","returns-behind","without-queue"][negativeIndex])
     : (positive ? "parked-across" : ["inside-left","inside-right","driving-across","near-divider"][kind-4]);
-  const sx=.58+(random()-.5)*.07, lx=.42+(random()-.5)*.05;
+  const sx=.42+(random()-.5)*.07, lx=.58+(random()-.5)*.05;
   const sy=.89+(random()-.5)*.06, front=.31+(random()-.5)*.15;
   const merge=.46+random()*.15, lead=.54+random()*.08;
   const shift=(random()-.5)*.018;
@@ -34,16 +34,16 @@ function scene(mode,index,random) {
       if (variant!=="without-queue") {
         result.push({x:sx,y:lead-.018*u,c:1},{x:sx,y:lead+.145-.018*u,c:2});
       }
-      // The fourth car approaches the scene against the subject's direction.
-      result.push({x:lx,y:lerp(-.16,.21,u),c:3});
+      // A car already in the right lane continues in the same direction.
+      result.push({x:lx,y:lerp(.24,-.16,u),c:3});
       const depart=.07, entryEnd=.28, returnStart=merge+.10, returnEnd=.88;
       x=u<returnStart ? lerp(sx,lx,(u-depart)/(entryEnd-depart))
         : lerp(lx,sx,(u-returnStart)/(returnEnd-returnStart));
       y=lerp(sy,front,(u-.16)/.55);
-      if (variant==="stay-home") {x=sx;y=lerp(sy,sy-.025,u);}
+      if (variant==="waits-in-queue") {x=sx;y=lerp(sy,sy-.025,u);}
       if (variant==="never-returns") x=lerp(sx,lx,(u-depart)/(entryEnd-depart));
-      if (variant==="starts-opposite") x=lerp(lx,sx,(u-returnStart)/(returnEnd-returnStart));
-      if (variant==="left-turn") {x=lerp(sx,.06,(u-.1)/.67);y=lerp(sy,sy-.09,u);}
+      if (variant==="starts-in-right-lane") x=lerp(lx,sx,(u-returnStart)/(returnEnd-returnStart));
+      if (variant==="turns-away") {x=lerp(sx,.94,(u-.1)/.67);y=lerp(sy,sy-.09,u);}
       if (variant==="returns-behind") y=lerp(sy,sy-.025,u);
     } else {
       x=parkX; y=.50+shift;
@@ -68,7 +68,9 @@ function scene(mode,index,random) {
         }
       }
     };
-    rect(.496,0,.504,1,[195,196,194]);
+    if (mode==="queue") {
+      for (let y=0;y<1;y+=.12) rect(.496,y,.504,y+.06,[195,196,194]);
+    } else rect(.496,0,.504,1,[195,196,194]);
     for (const p of positions(u)) {
       const c=palette[(colorIndex+p.c)%palette.length];
       rect(p.x-width/2,p.y-height/2,p.x+width/2,p.y+height/2,c);
@@ -88,7 +90,7 @@ function runScene(mode,scene,samples) {
     for (const obs of final.observations) {
       const b=obs.box, cx=b.x+b.w/2, cy=b.y+b.h/2;
       // Comparison: a single occupied zone; no direction, order or history.
-      baseline ||= mode==="queue" ? cx<.5 && cy<.48 : b.x<.5 && b.x+b.w>.5;
+      baseline ||= mode==="queue" ? cx>.5 && cy<.48 : b.x<.5 && b.x+b.w>.5;
       if (!samples) continue;
       // Only use unambiguous labelled examples. Rendering never passes labels into the detector.
       const target=scene.positions(u).at(-1);

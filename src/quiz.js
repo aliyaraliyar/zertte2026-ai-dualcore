@@ -5,6 +5,7 @@
   const prefix = "jol.participant.first.v1.";
   const points = 5;
   const modes = Object.keys(bank);
+  const questionId = (mode,index) => mode+"."+(bank[mode][index].id || index);
   const total = modes.reduce((sum,mode)=>sum+bank[mode].length,0);
   const $ = id=>document.getElementById(id);
   function create() {
@@ -41,7 +42,7 @@
       for (const mode of modes) {
         const stats={answered:0,correct:0,missed:[]};
         bank[mode].forEach((_,index)=>{
-          const entry=read(mode+"."+index);
+          const entry=read(questionId(mode,index));
           if (!entry) return;
           stats.answered++;
           if (entry.granted) stats.correct++;
@@ -73,7 +74,7 @@
     }
     function reset() {
       for (const mode of modes) bank[mode].forEach((_,i)=>{
-        try {localStorage.removeItem(prefix+mode+"."+i);} catch {durable=false;}
+        try {localStorage.removeItem(prefix+questionId(mode,i));} catch {durable=false;}
       });
       records.clear(); views.clear(); confirming=false;
       render(current);
@@ -86,13 +87,13 @@
       const view=views.get(source), index=view.index;
       const entry=list[index], waiting=Boolean(entry.live && !ctx.done);
       const q=entry.live && !waiting ? entry.live(ctx) : entry;
-      const id=mode+"."+index;
+      const id=questionId(mode,index);
       const variant=waiting ? "" : JSON.stringify([q.title,q.answers,q.correct]);
       const first=read(id), picked=view.choices.get(id+variant);
       const same=first?.variant===variant;
       const choice=picked ?? (same ? first.choice : undefined);
-      const phase=q.target==="approach" ? evidence?.otherApproach : evidence?.phases.find(p=>p.key===q.target);
-      const time=q.target==="approach" ? phase?.time : phase?.t;
+      const phase=q.target==="gap" ? evidence?.followingGap : evidence?.phases.find(p=>p.key===q.target);
+      const time=q.target==="gap" ? phase?.time : phase?.t;
       $("quiz-progress").textContent="Вопрос "+(index+1)+" из "+list.length+" · "+ctx.modeNames[mode];
       $("quiz-title").textContent=q.title;
       $("quiz-answers").replaceChildren();
@@ -111,7 +112,7 @@
       if (!waiting && choice!==undefined) {
         feedback=(choice===q.correct ? "Верно. " : "Разбор ответа. ")+q.feedback[choice];
         if (Number.isFinite(time)) {
-          feedback+=" В этой записи: "+(phase.label || "Сближение со встречной машиной").toLowerCase()+" — "+ctx.timeLabel(time)+".";
+          feedback+=" В этой записи: "+(phase.label || "Промежуток до машины сзади").toLowerCase()+" — "+ctx.timeLabel(time)+".";
         }
       }
       $("quiz-feedback").textContent=feedback;

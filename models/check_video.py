@@ -72,7 +72,11 @@ if __name__ == "__main__":
             phases=proof["phases"]
             assert [p["key"] for p in phases]==["home","enter","pass","return"]
             assert all(a["t"]<=b["t"] for a,b in zip(phases,phases[1:]))
-            assert proof["oncomingSeconds"]>0 and proof["passedVehicles"]>=1
+            assert proof["adjacentSeconds"]>0 and proof["passedVehicles"]==2
+            assert proof["followingGap"]["gapFractionOfFrame"]>0
+            assert proof["followingGap"]["time"]>phases[-1]["t"]
+            centres=[p["box"]["x"]+p["box"]["w"]/2 for p in phases]
+            assert centres[0]<.5 and centres[1]>.5 and centres[2]>.5 and centres[3]<.5
         if row["file"]=="parking-positive.mp4":
             proof=row["evidence"][0]
             assert proof["stationarySeconds"]>0 and proof["lineOverlapFraction"]>0

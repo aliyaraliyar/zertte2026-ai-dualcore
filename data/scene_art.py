@@ -185,14 +185,27 @@ def _queue_background():
     for y in (176,510):_grate(d,509,y)
     for y in (69,389,659):_grate(d,772,y)
     mark=Image.new('L',SIZE);md=ImageDraw.Draw(mark)
-    md.rectangle((638,0,642,720),fill=240)
+    for y in range(128,720,63):
+        md.rectangle((638,y,642,y+31),fill=240)
     for x in (513,766):md.rectangle((x,0,x+2,720),fill=105)
-    for y in (180,590):_arrow(md,575,y,down=True)
-    for y in (180,590):_arrow(md,705,y)
+    for y in (223,580):
+        # The left lane is for a left turn, the right lane continues straight.
+        md.polygon([(571,y+26),(579,y+26),(579,y-11),(563,y-11),
+                    (563,y-20),(542,y-7),(563,y+6),(563,y-2),(571,y-2)],fill=255)
+        _arrow(md,705,y)
+    md.rectangle((516,107,764,114),fill=245)
     _street_paint(img,mark,844)
     _circle_cover(d,753,481)
     for x,y,r,seed in [(205,-4,64,30),(246,141,67,31),(216,395,69,32),(226,701,78,33),(1034,63,64,35),(1020,311,80,36),(1039,669,74,37)]:
         _canopy(img,x,y,r,seed)
+    # Cross street and the open mouth of the approach, beyond the stop line.
+    cross=_asphalt(1280,92,842)
+    img.paste(cross,(0,0))
+    for x0,x1 in [(0,497),(783,1280)]:
+        d.rectangle((x0,90,x1,99),fill=(145,145,134))
+        d.line((x0,89,x1,89),fill=(190,189,174),width=2)
+        for x in range(x0,x1,43):
+            d.line((x,91,x,98),fill=(108,110,101))
     return _grain(img,204)
 
 
